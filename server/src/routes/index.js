@@ -1,0 +1,86 @@
+import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
+import { config } from '../config.js';
+import { authenticate, requireRole } from '../middleware/auth.js';
+import { validate } from '../middleware/validate.js';
+import {
+  createTripSchema,
+  idParamSchema,
+  loginSchema,
+  pageQuerySchema,
+  profileSchema,
+  registerSchema,
+  vehicleSchema,
+} from '../schemas.js';
+import * as authService from '../services/authService.js';
+import * as userService from '../services/userService.js';
+import * as tripService from '../services/tripService.js';
+import { listAuditEvents } from '../services/auditService.js';
+
+/** Express 4 ne transmet pas les rejets de promesse : on les envoie au gestionnaire d'erreurs. */
+const handle = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+export function buildApiRouter() {
+  const api = Router();
+
+  // Protection contre la force brute : 5 échecs par 15 minutes et par adresse IP.
+  const loginLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: config.loginMaxAttempts,
+    skipSuccessfulRequests: true,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    handler: (_req, res) =>
+      res.status(429).json({
+        error: { code: 'TOO_MANY_ATTEMPTS', message: 'Trop de tentatives de connexion. Réessayez dans 15 minutes.' },
+      }),
+  });
+
+  // --- Authentification (F-01) ---
+  api.post('/auth/register', validate(registerSchema), handle(async (req, res) => {
+    res.status(201).json(await authService.register(req.valid.body));
+  }));
+  api.post('/auth/login', loginLimiter, validate(loginSchema), handle(async (req, res) => {
+    res.json(await authService.login(req.valid.body));
+  }));
+
+  // --- Zones prédéfinies ---
+  api.get('/zones', handle(async (_req, res) => {
+    res.json(await tripService.listZones());
+  }));
+
+  // Tout ce qui suit exige d'être connecté.
+  api.use(authenticate);
+
+  // --- Profil et véhicule (F-02) ---
+  api.get('/me', handle(async (req, res) => {
+    res.json(await userService.getMe(req.user.id));
+  }));
+  api.put('/me', validate(profileSchema), handle(async (req, res) => {
+    res.json(await userService.updateProfile(req.user.id, req.valid.body));
+  }));
+  api.put('/me/vehicle', validate(vehicleSchema), handle(async (req, res) => {
+    res.json(await userService.upsertVehicle(req.user.id, req.valid.body));
+  }));
+
+  // --- Trajets (F-03, F-08) ---
+  api.get('/trips', validate(pageQuerySchema, 'query'), handle(async (req, res) => {
+    res.json(await tripService.listUpcomingTrips(req.user, req.valid.query));
+  }));
+  api.get('/trips/mine', requireRole('DRIVER'), handle(async (req, res) => {
+    res.json(await tripService.listMyTrips(req.user));
+  }));
+  api.get('/trips/:id', validate(idParamSchema, 'params'), handle(async (req, res) => {
+    res.json(await tripService.getTrip(req.valid.params.id, req.user));
+  }));
+  api.post('/trips', requireRole('DRIVER'), validate(createTripSchema), handle(async (req, res) => {
+    res.status(201).json(await tripService.createTrip(req.user, req.valid.body));
+  }));
+
+  // --- Administration (F-12) ---
+  api.get('/admin/audit', requireRole('ADMIN'), validate(pageQuerySchema, 'query'), handle(async (req, res) => {
+    res.json(await listAuditEvents(req.valid.query));
+  }));
+
+  return api;
+}

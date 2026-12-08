@@ -1,0 +1,102 @@
+// Schémas de validation des entrées (Zod). Messages en français.
+import { z } from 'zod';
+
+const text = (label, min, max) =>
+  z
+    .string({ required_error: `${label} est obligatoire.`, invalid_type_error: `${label} doit être un texte.` })
+    .trim()
+    .min(min, `${label} doit contenir au moins ${min} caractère(s).`)
+    .max(max, `${label} doit contenir au plus ${max} caractères.`);
+
+const id = (label) =>
+  z.coerce
+    .number({ invalid_type_error: `${label} est invalide.` })
+    .int(`${label} est invalide.`)
+    .positive(`${label} est invalide.`);
+
+const email = z
+  .string({ required_error: 'Le courriel est obligatoire.' })
+  .trim()
+  .toLowerCase()
+  .email('Courriel invalide.')
+  .max(120, 'Courriel trop long.');
+
+const phone = z
+  .string()
+  .trim()
+  .regex(/^[0-9 +().-]{7,20}$/, 'Numéro de téléphone invalide.');
+
+export const registerSchema = z.object({
+  email,
+  password: z
+    .string({ required_error: 'Le mot de passe est obligatoire.' })
+    .min(8, 'Le mot de passe doit contenir au moins 8 caractères.')
+    .max(72, 'Le mot de passe doit contenir au plus 72 caractères.')
+    .regex(/[A-Za-z]/, 'Le mot de passe doit contenir au moins une lettre.')
+    .regex(/[0-9]/, 'Le mot de passe doit contenir au moins un chiffre.'),
+  firstName: text('Le prénom', 1, 50),
+  lastName: text('Le nom', 1, 50),
+  phone: phone.optional(),
+  isDriver: z.boolean().default(false),
+});
+
+export const loginSchema = z.object({
+  email,
+  password: z.string({ required_error: 'Le mot de passe est obligatoire.' }).min(1, 'Le mot de passe est obligatoire.'),
+});
+
+export const profileSchema = z.object({
+  firstName: text('Le prénom', 1, 50),
+  lastName: text('Le nom', 1, 50),
+  phone: phone.nullable().optional(),
+  preferences: z
+    .object({
+      nonSmoker: z.boolean().default(true),
+      luggage: z.boolean().default(false),
+      pets: z.boolean().default(false),
+    })
+    .default({}),
+});
+
+export const vehicleSchema = z.object({
+  make: text('La marque', 1, 40),
+  model: text('Le modèle', 1, 40),
+  color: text('La couleur', 1, 30),
+  plate: z
+    .string({ required_error: 'La plaque est obligatoire.' })
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9 -]{2,10}$/, 'Plaque invalide (2 à 10 lettres, chiffres, espaces ou tirets).'),
+  seats: z.coerce
+    .number({ invalid_type_error: 'Le nombre de places est invalide.' })
+    .int('Le nombre de places doit être un entier.')
+    .min(1, 'Au moins 1 place passager.')
+    .max(7, 'Au plus 7 places passagers.'),
+  smokingAllowed: z.boolean().default(false),
+});
+
+export const createTripSchema = z.object({
+  originZoneId: id("La zone d'origine"),
+  destZoneId: id('La zone de destination'),
+  departAt: z
+    .string({ required_error: 'La date de départ est obligatoire.' })
+    .datetime({ offset: true, message: 'Date de départ invalide (format ISO 8601 attendu).' }),
+  seatsOffered: z.coerce
+    .number({ invalid_type_error: 'Le nombre de places est invalide.' })
+    .int('Le nombre de places doit être un entier.')
+    .min(1, 'Au moins 1 place.')
+    .max(7, 'Au plus 7 places.'),
+  contribution: z.coerce
+    .number({ invalid_type_error: 'La contribution est invalide.' })
+    .min(0, 'La contribution ne peut pas être négative.')
+    .max(50, 'La contribution suggérée est limitée à 50 $.')
+    .default(0),
+  meetingPoint: text('Le point de rencontre', 3, 200),
+  notes: text('La note', 0, 500).optional(),
+});
+
+export const pageQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+});
+
+export const idParamSchema = z.object({ id: id("L'identifiant") });
