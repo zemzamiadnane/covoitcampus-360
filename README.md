@@ -11,7 +11,7 @@ Projet intégrateur 1 (420-6A2-UC) · Réalisation : Adnane Zemzami · Enseignan
 | Couche | Technologie |
 | --- | --- |
 | Client | React 18 + Vite + React Router, servi par nginx |
-| API | Node.js 20 + Express 4, validation Zod, JWT + bcrypt, logs pino |
+| API | Node.js 22 + Express 4, validation Zod, JWT + bcrypt, logs pino |
 | Base de données | PostgreSQL 16, migrations SQL versionnées |
 | Tests | `node:test` (unitaires) + Supertest (intégration API + BD) |
 | Livraison | Docker Compose, GitHub Actions |
