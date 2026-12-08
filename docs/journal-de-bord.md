@@ -6,11 +6,11 @@ Une entrée par jour (Daily Scrum asynchrone) et un court compte rendu à la fin
 
 **Objectif :** un conducteur peut s'inscrire, déclarer son véhicule et publier un trajet.
 
-### Daily — 2026-12-09
+### Daily — 2026-12-08
 
-- Fait hier :
-- Prévu aujourd'hui :
-- Obstacles :
+- Fait hier :cahier des charges (Jalon 1)
+- Prévu aujourd'hui :installation Docker, sprint 1 testé, dépôt GitHub et CI verte
+- Obstacles :CI en échec à cause de la version de Node, corrigée en passant à Node 22
 
 ### Daily — 2026-12-10
 
