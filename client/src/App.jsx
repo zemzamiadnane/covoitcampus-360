@@ -8,6 +8,7 @@ import PublishTrip from './pages/PublishTrip.jsx';
 import MyTrips from './pages/MyTrips.jsx';
 import TripDetail from './pages/TripDetail.jsx';
 import AuditLog from './pages/AuditLog.jsx';
+import MyBookings from './pages/MyBookings.jsx';
 
 export default function App() {
   return (
@@ -21,6 +22,7 @@ export default function App() {
           <Route path="/inscription" element={<Register />} />
           <Route path="/profil" element={<RequireAuth><Profile /></RequireAuth>} />
           <Route path="/trajets/:id" element={<RequireAuth><TripDetail /></RequireAuth>} />
+          <Route path="/mes-reservations" element={<RequireAuth><MyBookings /></RequireAuth>} />
           <Route path="/publier" element={<RequireAuth role="DRIVER"><PublishTrip /></RequireAuth>} />
           <Route path="/mes-trajets" element={<RequireAuth role="DRIVER"><MyTrips /></RequireAuth>} />
           <Route path="/admin/audit" element={<RequireAuth role="ADMIN"><AuditLog /></RequireAuth>} />

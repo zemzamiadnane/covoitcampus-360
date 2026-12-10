@@ -4,7 +4,7 @@ Plateforme web de covoiturage pour la communauté collégiale : publier un traje
 
 Projet intégrateur 1 (420-6A2-UC) · Réalisation : Adnane Zemzami · Enseignante : Ilham Bouraoui
 
-**État actuel : sprint 1** — comptes et rôles, profil et préférences, véhicule, publication et consultation de trajets, matrice de confidentialité, journal d'audit.
+**État actuel : sprint 2** — comptes et rôles, profil et véhicule, publication de trajets, **recherche par zone, date et heure**, **demande de place, acceptation ou refus, confirmation, annulation**, historique des statuts, notifications dans l'application, protection contre la surréservation, matrice de confidentialité, journal d'audit.
 
 ## Pile technique
 
@@ -41,14 +41,22 @@ Mot de passe pour tous : `Demo1234!` (données entièrement fictives).
 | `sarah.passagere@covoit.test` | Passagère | Voit les trajets sans les coordonnées |
 | `karim.passager@covoit.test` | Passager | Peut déclarer un véhicule et devenir conducteur |
 
-## Scénario de validation du sprint 1 (environ 3 minutes)
+## Scénario de démonstration (environ 5 minutes)
 
-1. Se connecter avec Sarah : la liste des trajets s'affiche ; dans le détail, ni téléphone ni point de rencontre.
-2. Se déconnecter, s'inscrire avec un nouveau compte en cochant « conducteur ».
-3. Dans le profil, déclarer un véhicule de 3 places.
-4. Publier un trajet avec origine = destination : le formulaire affiche l'erreur sous le champ.
-5. Corriger et publier : la page du trajet affiche le point de rencontre (vous êtes le conducteur).
-6. Se connecter avec Julie : l'onglet Audit montre l'inscription, le véhicule, le rôle ajouté et le trajet publié.
+**Sprint 1 — publier un trajet**
+
+1. S'inscrire en cochant « conducteur », déclarer un véhicule de 3 places dans le profil.
+2. Publier un trajet avec origine = destination : l'erreur s'affiche sous le champ. Corriger et publier.
+
+**Sprint 2 — trouver et réserver**
+
+3. Se connecter avec Sarah. Rechercher « Secteur Nord → Campus » : les trajets de Marc s'affichent.
+4. Ouvrir un trajet : ni téléphone ni point de rencontre. Cliquer sur « Demander une place ».
+5. Se connecter avec Marc, ouvrir ce trajet : la demande de « Sarah R. » apparaît. Cliquer sur « Accepter » : le nombre de places baisse et le téléphone de Sarah devient visible.
+6. Revenir avec Sarah, ouvrir « Mes réservations » : statut « Acceptée », point de rencontre et téléphone du conducteur visibles. Confirmer, puis annuler : la place est libérée et l'historique montre chaque étape.
+7. Se connecter avec Julie : l'onglet Audit liste chaque transition.
+
+**Preuve d'absence de surréservation** : `npm run test:integration` dans `server/` (test « 20 acceptations simultanées pour la dernière place : une seule réussit »). Voir aussi `docs/adr/0004-reservation-sans-surreservation.md`.
 
 ## Développement sans Docker pour l'API et le client
 

@@ -1,3 +1,4 @@
+import { config } from '../config.js';
 import { query, withTransaction } from '../db/pool.js';
 import { badRequest, conflict, notFound } from '../errors.js';
 import { estimatedRoadKm } from '../domain/distance.js';
@@ -7,7 +8,7 @@ import { audit } from './auditService.js';
 
 export const PAGE_SIZE = 10;
 
-const TRIP_SELECT = `
+export const TRIP_SELECT = `
   SELECT t.*,
          oz.name AS origin_name, dz.name AS dest_name,
          u.first_name AS driver_first_name, u.last_name AS driver_last_name,
@@ -85,13 +86,37 @@ export async function createTrip(viewer, input) {
   return getTrip(tripId, viewer);
 }
 
-/** Trajets à venir, publiés et avec des places libres (la recherche filtrée arrive au sprint 2). */
-export async function listUpcomingTrips(viewer, { page }) {
-  const where = `WHERE t.status = 'PUBLISHED' AND t.depart_at > now() AND t.seats_available > 0`;
+/**
+ * Recherche (F-04) : trajets futurs, publiés, avec au moins une place libre.
+ * Filtres facultatifs : zones, date et plage horaire en heure locale du collège.
+ * Tri : départ le plus proche d'abord. Pagination de 10.
+ */
+export async function searchTrips(viewer, { originZoneId, destZoneId, date, timeFrom, timeTo, page }) {
+  const params = [];
+  const add = (value) => {
+    params.push(value);
+    return `$${params.length}`;
+  };
+  const conditions = [`t.status = 'PUBLISHED'`, 't.depart_at > now()', 't.seats_available > 0'];
+  // Le fuseau n'est ajouté comme paramètre que s'il sert : PostgreSQL refuse un paramètre inutilisé.
+  let tzParam = null;
+  const localTime = () => {
+    tzParam ??= add(config.appTimezone);
+    return `(t.depart_at AT TIME ZONE ${tzParam})`;
+  };
+
+  if (originZoneId) conditions.push(`t.origin_zone_id = ${add(originZoneId)}`);
+  if (destZoneId) conditions.push(`t.dest_zone_id = ${add(destZoneId)}`);
+  if (date) conditions.push(`${localTime()}::date = ${add(date)}::date`);
+  if (timeFrom) conditions.push(`${localTime()}::time >= ${add(timeFrom)}::time`);
+  if (timeTo) conditions.push(`${localTime()}::time <= ${add(timeTo)}::time`);
+
+  const where = `WHERE ${conditions.join(' AND ')}`;
+  const filterParams = [...params];
   const offset = (page - 1) * PAGE_SIZE;
   const [{ rows }, { rows: [count] }] = await Promise.all([
-    query(`${TRIP_SELECT} ${where} ORDER BY t.depart_at ASC LIMIT $1 OFFSET $2`, [PAGE_SIZE, offset]),
-    query(`SELECT COUNT(*)::int AS total FROM trips t ${where}`),
+    query(`${TRIP_SELECT} ${where} ORDER BY t.depart_at ASC LIMIT ${add(PAGE_SIZE)} OFFSET ${add(offset)}`, params),
+    query(`SELECT COUNT(*)::int AS total FROM trips t ${where}`, filterParams),
   ]);
   return {
     items: rows.map((row) => serializeTrip(row, { viewer })),

@@ -100,3 +100,34 @@ export const pageQuerySchema = z.object({
 });
 
 export const idParamSchema = z.object({ id: id("L'identifiant") });
+
+const optionalId = (label) => z.preprocess((v) => (v === '' ? undefined : v), id(label).optional());
+const time = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Heure invalide (format HH:MM).');
+
+/** Recherche de trajets (F-04) : tous les filtres sont facultatifs. */
+export const searchTripsSchema = z
+  .object({
+    originZoneId: optionalId("La zone d'origine"),
+    destZoneId: optionalId('La zone de destination'),
+    date: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date invalide (format AAAA-MM-JJ).')
+      .optional()
+      .or(z.literal('').transform(() => undefined)),
+    timeFrom: time.optional().or(z.literal('').transform(() => undefined)),
+    timeTo: time.optional().or(z.literal('').transform(() => undefined)),
+    page: z.coerce.number().int().min(1).default(1),
+  })
+  .refine((q) => !q.timeFrom || !q.timeTo || q.timeFrom <= q.timeTo, {
+    message: "L'heure de début doit précéder l'heure de fin.",
+    path: ['timeTo'],
+  });
+
+export const bookingActionSchema = z.object({
+  id: id("L'identifiant"),
+  action: z.enum(['accept', 'refuse', 'confirm', 'cancel', 'complete', 'no-show'], {
+    errorMap: () => ({ message: 'Action inconnue.' }),
+  }),
+});

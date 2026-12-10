@@ -9,8 +9,8 @@ export const openApiSpec = {
   openapi: '3.0.3',
   info: {
     title: 'CovoitCampus 360 — API',
-    version: '0.1.0',
-    description: 'Plateforme de covoiturage collégiale. Sprint 1 : comptes, profil, véhicule, publication de trajets.',
+    version: '0.2.0',
+    description: 'Plateforme de covoiturage collégiale. Sprints 1 et 2 : comptes, profil, véhicule, trajets, recherche et réservations.',
   },
   servers: [{ url: '/api' }],
   components: {
@@ -93,6 +93,20 @@ export const openApiSpec = {
           viewerBookingStatus: { type: 'string', nullable: true },
         },
       },
+      Booking: {
+        type: 'object',
+        properties: {
+          id: { type: 'integer' },
+          status: { type: 'string', enum: ['REQUESTED', 'ACCEPTED', 'CONFIRMED', 'COMPLETED', 'REFUSED', 'CANCELLED', 'NO_SHOW'] },
+          lateCancellation: { type: 'boolean' },
+          trip: { $ref: '#/components/schemas/Trip' },
+          passenger: { type: 'object', description: 'Nom complet et téléphone seulement après acceptation' },
+          history: {
+            type: 'array',
+            items: { type: 'object', properties: { from: { type: 'string', nullable: true }, to: { type: 'string' }, at: { type: 'string', format: 'date-time' }, actor: { type: 'string' } } },
+          },
+        },
+      },
     },
   },
   paths: {
@@ -161,9 +175,16 @@ export const openApiSpec = {
       get: {
         tags: ['Trajets'],
         security: secured,
-        summary: 'Trajets à venir avec places libres (10 par page)',
-        parameters: [{ name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } }],
-        responses: { 200: { description: 'Page de trajets' } },
+        summary: 'Rechercher des trajets futurs avec places libres (10 par page, départ le plus proche d\'abord)',
+        parameters: [
+          { name: 'originZoneId', in: 'query', schema: { type: 'integer' } },
+          { name: 'destZoneId', in: 'query', schema: { type: 'integer' } },
+          { name: 'date', in: 'query', description: 'AAAA-MM-JJ, heure locale du collège', schema: { type: 'string', format: 'date' } },
+          { name: 'timeFrom', in: 'query', description: 'HH:MM', schema: { type: 'string', example: '07:00' } },
+          { name: 'timeTo', in: 'query', description: 'HH:MM', schema: { type: 'string', example: '09:00' } },
+          { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } },
+        ],
+        responses: { 200: { description: 'Page de trajets' }, 400: errorResponse('Filtre invalide') },
       },
       post: {
         tags: ['Trajets'],
@@ -189,6 +210,62 @@ export const openApiSpec = {
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
         responses: { 200: { description: 'Trajet', ...json({ $ref: '#/components/schemas/Trip' }) }, 404: errorResponse('Introuvable') },
       },
+    },
+    '/trips/{id}/bookings': {
+      post: {
+        tags: ['Réservations'],
+        security: secured,
+        summary: 'Demander une place (la place est prise à l\'acceptation)',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: {
+          201: { description: 'Demande créée (statut REQUESTED)', ...json({ $ref: '#/components/schemas/Booking' }) },
+          404: errorResponse('Trajet introuvable'),
+          409: errorResponse('Trajet complet, fermé, propre trajet ou demande déjà en cours'),
+        },
+      },
+      get: {
+        tags: ['Réservations'],
+        security: secured,
+        summary: 'Demandes reçues sur mon trajet (conducteur)',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Liste des demandes' }, 404: errorResponse('Trajet introuvable ou pas le vôtre') },
+      },
+    },
+    '/me/bookings': {
+      get: { tags: ['Réservations'], security: secured, summary: 'Mes réservations et leur historique', responses: { 200: { description: 'Liste' } } },
+    },
+    '/bookings/{id}': {
+      get: {
+        tags: ['Réservations'],
+        security: secured,
+        summary: 'Détail d\'une réservation (passager, conducteur ou admin)',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Réservation', ...json({ $ref: '#/components/schemas/Booking' }) }, 404: errorResponse('Introuvable') },
+      },
+    },
+    '/bookings/{id}/{action}': {
+      patch: {
+        tags: ['Réservations'],
+        security: secured,
+        summary: 'Changer le statut d\'une réservation',
+        description:
+          'accept / refuse : conducteur, sur une demande. confirm : passager, au moins 2 h avant le départ. cancel : passager ou conducteur, avant le départ (libère la place). complete / no-show : conducteur, après le départ.',
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+          { name: 'action', in: 'path', required: true, schema: { type: 'string', enum: ['accept', 'refuse', 'confirm', 'cancel', 'complete', 'no-show'] } },
+        ],
+        responses: {
+          200: { description: 'Réservation mise à jour', ...json({ $ref: '#/components/schemas/Booking' }) },
+          404: errorResponse('Réservation introuvable'),
+          409: errorResponse('Transition interdite ou trajet complet'),
+        },
+      },
+    },
+    '/me/notifications': {
+      get: { tags: ['Notifications'], security: secured, summary: 'Mes 30 dernières notifications', responses: { 200: { description: 'Liste' } } },
+    },
+    '/me/notifications/read': {
+      post: { tags: ['Notifications'], security: secured, summary: 'Tout marquer comme lu', responses: { 204: { description: 'OK' } } },
     },
     '/admin/audit': {
       get: {

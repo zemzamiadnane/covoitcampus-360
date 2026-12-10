@@ -1,6 +1,6 @@
 import { Link, Navigate, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthContext.jsx';
-import { formatDate, formatMoney, TRIP_STATUS_LABELS } from './api.js';
+import { BOOKING_STATUS_LABELS, formatDate, formatMoney, formatShortDate, TRIP_STATUS_LABELS } from './api.js';
 
 export function Nav() {
   const { user, hasRole, logout } = useAuth();
@@ -12,6 +12,7 @@ export function Nav() {
           {user ? (
             <>
               <li><NavLink to="/" end>Trajets</NavLink></li>
+              <li><NavLink to="/mes-reservations">Mes réservations</NavLink></li>
               {hasRole('DRIVER') && <li><NavLink to="/publier">Publier</NavLink></li>}
               {hasRole('DRIVER') && <li><NavLink to="/mes-trajets">Mes trajets</NavLink></li>}
               {hasRole('ADMIN') && <li><NavLink to="/admin/audit">Audit</NavLink></li>}
@@ -72,6 +73,30 @@ export function Alert({ kind = 'error', children }) {
 
 export function StatusBadge({ status }) {
   return <span className={`badge badge-${status.toLowerCase()}`}>{TRIP_STATUS_LABELS[status] ?? status}</span>;
+}
+
+export function BookingBadge({ status }) {
+  return <span className={`badge booking-${status.toLowerCase()}`}>{BOOKING_STATUS_LABELS[status] ?? status}</span>;
+}
+
+/** Historique des statuts d'une réservation, dans une zone repliable. */
+export function BookingHistory({ history }) {
+  if (!history?.length) return null;
+  return (
+    <details className="history">
+      <summary>Historique ({history.length})</summary>
+      <ol>
+        {history.map((h, i) => (
+          <li key={i}>
+            <time dateTime={h.at}>{formatShortDate(h.at)}</time> —{' '}
+            {h.from ? `${BOOKING_STATUS_LABELS[h.from]} → ` : ''}
+            <strong>{BOOKING_STATUS_LABELS[h.to]}</strong>
+            {h.actor && <span className="hint"> par {h.actor}</span>}
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
 }
 
 export function TripCard({ trip }) {

@@ -51,6 +51,31 @@ const dateFormat = new Intl.DateTimeFormat('fr-CA', {
 export const formatDate = (iso) => dateFormat.format(new Date(iso));
 export const formatMoney = (n) => new Intl.NumberFormat('fr-CA', { style: 'currency', currency: 'CAD' }).format(n);
 
+/** Construit une chaîne de requête en ignorant les valeurs vides. */
+export function toQuery(params) {
+  const q = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== '' && value !== undefined && value !== null) q.set(key, value);
+  }
+  const s = q.toString();
+  return s ? `?${s}` : '';
+}
+
+export const BOOKING_STATUS_LABELS = {
+  REQUESTED: 'Demandée',
+  ACCEPTED: 'Acceptée',
+  CONFIRMED: 'Confirmée',
+  COMPLETED: 'Effectuée',
+  REFUSED: 'Refusée',
+  CANCELLED: 'Annulée',
+  NO_SHOW: 'Absence',
+};
+
+export const ACTIVE_BOOKING_STATUSES = ['REQUESTED', 'ACCEPTED', 'CONFIRMED'];
+
+const shortDate = new Intl.DateTimeFormat('fr-CA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+export const formatShortDate = (iso) => shortDate.format(new Date(iso));
+
 export const TRIP_STATUS_LABELS = {
   PUBLISHED: 'Publié',
   FULL: 'Complet',

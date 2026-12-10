@@ -7,6 +7,13 @@ const ACTION_LABELS = {
   VEHICLE_SAVED: 'Véhicule enregistré',
   ROLE_ADDED: 'Rôle ajouté',
   TRIP_CREATED: 'Trajet publié',
+  BOOKING_REQUESTED: 'Place demandée',
+  BOOKING_ACCEPTED: 'Réservation acceptée',
+  BOOKING_REFUSED: 'Réservation refusée',
+  BOOKING_CONFIRMED: 'Réservation confirmée',
+  BOOKING_CANCELLED: 'Réservation annulée',
+  BOOKING_COMPLETED: 'Trajet effectué',
+  BOOKING_NO_SHOW: 'Passager absent',
 };
 
 export default function AuditLog() {

@@ -4,17 +4,21 @@ import { config } from '../config.js';
 import { authenticate, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import {
+  bookingActionSchema,
   createTripSchema,
   idParamSchema,
   loginSchema,
   pageQuerySchema,
   profileSchema,
   registerSchema,
+  searchTripsSchema,
   vehicleSchema,
 } from '../schemas.js';
 import * as authService from '../services/authService.js';
 import * as userService from '../services/userService.js';
 import * as tripService from '../services/tripService.js';
+import * as bookingService from '../services/bookingService.js';
+import * as notificationService from '../services/notificationService.js';
 import { listAuditEvents } from '../services/auditService.js';
 
 /** Express 4 ne transmet pas les rejets de promesse : on les envoie au gestionnaire d'erreurs. */
@@ -63,9 +67,18 @@ export function buildApiRouter() {
     res.json(await userService.upsertVehicle(req.user.id, req.valid.body));
   }));
 
-  // --- Trajets (F-03, F-08) ---
-  api.get('/trips', validate(pageQuerySchema, 'query'), handle(async (req, res) => {
-    res.json(await tripService.listUpcomingTrips(req.user, req.valid.query));
+  // --- Notifications simulées (F-10) ---
+  api.get('/me/notifications', handle(async (req, res) => {
+    res.json(await notificationService.listNotifications(req.user.id));
+  }));
+  api.post('/me/notifications/read', handle(async (req, res) => {
+    await notificationService.markAllRead(req.user.id);
+    res.status(204).end();
+  }));
+
+  // --- Trajets et recherche (F-03, F-04, F-08) ---
+  api.get('/trips', validate(searchTripsSchema, 'query'), handle(async (req, res) => {
+    res.json(await tripService.searchTrips(req.user, req.valid.query));
   }));
   api.get('/trips/mine', requireRole('DRIVER'), handle(async (req, res) => {
     res.json(await tripService.listMyTrips(req.user));
@@ -75,6 +88,24 @@ export function buildApiRouter() {
   }));
   api.post('/trips', requireRole('DRIVER'), validate(createTripSchema), handle(async (req, res) => {
     res.status(201).json(await tripService.createTrip(req.user, req.valid.body));
+  }));
+
+  // --- Réservations (F-05, F-06, F-07) ---
+  api.post('/trips/:id/bookings', requireRole('PASSENGER'), validate(idParamSchema, 'params'), handle(async (req, res) => {
+    res.status(201).json(await bookingService.requestBooking(req.user, req.valid.params.id));
+  }));
+  api.get('/trips/:id/bookings', validate(idParamSchema, 'params'), handle(async (req, res) => {
+    res.json(await bookingService.listTripBookings(req.user, req.valid.params.id));
+  }));
+  api.get('/me/bookings', handle(async (req, res) => {
+    res.json(await bookingService.listMyBookings(req.user));
+  }));
+  api.get('/bookings/:id', validate(idParamSchema, 'params'), handle(async (req, res) => {
+    res.json(await bookingService.getBooking(req.user, req.valid.params.id));
+  }));
+  api.patch('/bookings/:id/:action', validate(bookingActionSchema, 'params'), handle(async (req, res) => {
+    const { id, action } = req.valid.params;
+    res.json(await bookingService.transitionBooking(req.user, id, action));
   }));
 
   // --- Administration (F-12) ---
