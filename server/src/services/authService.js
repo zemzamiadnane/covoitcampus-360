@@ -14,6 +14,7 @@ const DUMMY_HASH = bcrypt.hashSync('mot-de-passe-factice', SALT_ROUNDS);
 
 function signToken(user) {
   return jwt.sign({ roles: user.roles }, config.jwtSecret, {
+    algorithm: 'HS256',
     subject: String(user.id),
     expiresIn: config.jwtExpiresIn,
   });

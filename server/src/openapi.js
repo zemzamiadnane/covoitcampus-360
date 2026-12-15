@@ -19,7 +19,7 @@ export const openApiSpec = {
   openapi: '3.0.3',
   info: {
     title: 'CovoitCampus 360 — API',
-    version: '0.3.0',
+    version: '0.4.0',
     description: 'Plateforme de covoiturage collégiale. Sprints 1 à 3 : comptes, profil, véhicule, trajets, recherche, réservations, annulation de trajet, tableau de bord et export CSV.',
   },
   servers: [{ url: '/api' }],

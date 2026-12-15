@@ -4,7 +4,7 @@ Plateforme web de covoiturage pour la communauté collégiale : publier un traje
 
 Projet intégrateur 1 (420-6A2-UC) · Réalisation : Adnane Zemzami · Enseignante : Ilham Bouraoui
 
-**État actuel : sprint 3 (bêta, MVP complet)** — comptes et rôles, profil et véhicule, publication et annulation de trajets, recherche par zone, date et heure, réservations (demande, acceptation, refus, confirmation, annulation) sans surréservation, historique, notifications dans l'application avec rappel 1 h avant le départ, tableau de bord administrateur (5 indicateurs dont le CO2 évité), liste filtrée et export CSV, matrice de confidentialité, journal d'audit.
+**État actuel : sprint 4** — MVP complet (sprints 1 à 3), durci et vérifié : 108 tests automatiques dont 14 tests de sécurité négatifs, test de bout en bout dans un navigateur, mesure de performance sur 1 000 trajets. Voir `docs/plan-de-tests.md`.
 
 ## Pile technique
 
@@ -77,22 +77,30 @@ cd ../client && npm install && npm run dev     # client sur http://localhost:517
 
 ## Tests
 
+Plan complet, traçabilité avec les scénarios du mandat et commandes : `docs/plan-de-tests.md`.
+
 ```bash
 cd server
 npm run lint
 npm run test:unit                      # aucune base nécessaire
 ```
 
-Les tests d'intégration **vident** la base visée : utilisez une base dédiée.
+Les tests d'intégration et de performance **vident** la base visée : utilisez une base dédiée.
 
 ```bash
 docker compose exec db createdb -U covoit covoit_test
-NODE_ENV=test JWT_SECRET=test \
-DATABASE_URL=postgres://covoit:<mot-de-passe>@localhost:5433/covoit_test \
-npm run test:integration
+export NODE_ENV=test JWT_SECRET=test DATABASE_URL=postgres://covoit:<mot-de-passe>@localhost:5433/covoit_test
+npm run test:integration               # API + PostgreSQL, sécurité, concurrence
+npm run test:perf                      # 1 000 trajets, 99e centile < 2 s
 ```
 
-La CI (GitHub Actions) exécute lint, tests unitaires, tests d'intégration et build du client à chaque Pull Request.
+Test de bout en bout (l'application doit tourner avec `docker compose up`) :
+
+```bash
+cd e2e && npm install && npx playwright install chromium && npx playwright test
+```
+
+La CI GitHub Actions exécute trois jobs à chaque envoi : **server** (lint, unitaires, intégration, performance), **client** (build) et **bout en bout** (Docker Compose + Playwright).
 
 ## Structure
 
@@ -107,14 +115,20 @@ server/
   src/db/migrations/    Schéma SQL versionné
   test/unit/            Tests sans base de données
   test/integration/     Tests API + PostgreSQL
+e2e/                    Test de bout en bout (Playwright)
 docs/adr/               Décisions d'architecture
+docs/plan-de-tests.md   Plan de tests et traçabilité
+docs/securite.md        Menaces, mesures et tests associés
+docs/guide-utilisateur.md Guide d'utilisation par rôle
 docs/journal-de-bord.md Daily Scrum et rétrospectives
 ```
 
 ## Sécurité
 
+Le détail des menaces, des mesures et des tests est dans `docs/securite.md`. En résumé :
+
 - Mots de passe hachés avec bcrypt (coût 12), jamais renvoyés par l'API.
-- JWT signé (1 h) ; rôles et suspension relus en base à chaque requête.
+- JWT signé en HS256 imposé (1 h) ; rôles et suspension relus en base à chaque requête ; l'API refuse de démarrer en production avec un secret de moins de 32 caractères.
 - Limite de 5 échecs de connexion par 15 minutes et par adresse IP (réponse 429).
 - Validation Zod de toutes les entrées ; erreurs sans trace de pile, avec identifiant de requête.
 - Téléphone, plaque et point de rencontre filtrés côté serveur (`server/src/domain/privacy.js`).

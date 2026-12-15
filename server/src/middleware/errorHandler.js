@@ -17,6 +17,13 @@ export function errorHandler(err, req, res, _next) {
   if (err.type === 'entity.parse.failed') {
     return res.status(400).json({ error: { code: 'INVALID_JSON', message: 'Le corps de la requête est un JSON invalide.' } });
   }
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ error: { code: 'PAYLOAD_TOO_LARGE', message: 'Requête trop volumineuse (100 ko au maximum).' } });
+  }
+  // Autres erreurs « client » levées par Express ou ses modules (encodage invalide, etc.).
+  if (Number.isInteger(err.status) && err.status >= 400 && err.status < 500) {
+    return res.status(err.status).json({ error: { code: 'BAD_REQUEST', message: 'Requête invalide.' } });
+  }
   if (err.code === PG_UNIQUE_VIOLATION) {
     return res.status(409).json({ error: { code: 'CONFLICT', message: 'Cette donnée existe déjà.' } });
   }

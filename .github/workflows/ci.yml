@@ -7,6 +7,7 @@ on:
 
 jobs:
   server:
+    name: server (lint, tests, performance)
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -32,11 +33,20 @@ jobs:
         with:
           node-version: 22
       - run: npm install
-      - run: npm run lint
-      - run: npm run test:unit
-      - run: npm run test:integration
+      - name: Lint
+        run: npm run lint
+      - name: Tests unitaires
+        run: npm run test:unit
+      - name: Tests d'intégration (API + PostgreSQL, dont sécurité)
+        run: npm run test:integration
+      - name: Performance (1 000 trajets, seuil 2 s)
+        run: npm run test:perf
+      - name: Dépendances vulnérables (information)
+        run: npm audit --omit=dev --audit-level=high
+        continue-on-error: true
 
   client:
+    name: client (build)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -48,3 +58,52 @@ jobs:
           node-version: 22
       - run: npm install
       - run: npm run build
+
+  e2e:
+    name: bout en bout (Docker Compose + Playwright)
+    runs-on: ubuntu-latest
+    needs: [server, client]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configuration de test
+        run: |
+          cat > .env <<'EOF'
+          POSTGRES_USER=covoit
+          POSTGRES_PASSWORD=ci-mot-de-passe
+          POSTGRES_DB=covoitcampus
+          JWT_SECRET=ci-secret-de-test-0123456789abcdef0123456789abcdef
+          EOF
+      - name: Lancer l'application livrée (docker compose)
+        run: docker compose up -d --build
+      - name: Attendre que l'application réponde
+        run: |
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:8080/health; then exit 0; fi
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Installer Playwright
+        working-directory: e2e
+        run: |
+          npm install
+          npx playwright install --with-deps chromium
+      - name: Parcours complet dans le navigateur
+        working-directory: e2e
+        run: npx playwright test
+      - name: Rapport Playwright (en cas d'échec)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-playwright
+          path: e2e/playwright-report
+          retention-days: 7
+      - name: Journaux de l'application (en cas d'échec)
+        if: failure()
+        run: docker compose logs --tail 200
+      - name: Arrêter l'application
+        if: always()
+        run: docker compose down -v

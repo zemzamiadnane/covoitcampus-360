@@ -14,7 +14,8 @@ export async function authenticate(req, _res, next) {
 
     let payload;
     try {
-      payload = jwt.verify(token, config.jwtSecret);
+      // Algorithme imposé : refuse les jetons « alg: none » ou signés autrement.
+      payload = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
     } catch {
       throw unauthorized('Session expirée ou invalide. Reconnectez-vous.');
     }

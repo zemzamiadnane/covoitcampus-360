@@ -41,6 +41,11 @@ export function createApp() {
 
   app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
   app.get('/api/openapi.json', (_req, res) => res.json(openApiSpec));
+  // Les réponses de l'API contiennent des données personnelles : aucun cache navigateur ni proxy.
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
   app.use('/api', buildApiRouter());
 
   app.use(notFoundHandler);
