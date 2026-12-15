@@ -14,6 +14,8 @@ const ACTION_LABELS = {
   BOOKING_CANCELLED: 'Réservation annulée',
   BOOKING_COMPLETED: 'Trajet effectué',
   BOOKING_NO_SHOW: 'Passager absent',
+  TRIP_CANCELLED: 'Trajet annulé',
+  TRIP_COMPLETED: 'Trajet terminé',
 };
 
 export default function AuditLog() {

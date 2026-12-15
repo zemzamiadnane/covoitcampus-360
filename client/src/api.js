@@ -41,6 +41,22 @@ export async function api(path, { method = 'GET', body } = {}) {
   return data;
 }
 
+/** Télécharge un fichier protégé (le jeton doit être envoyé, un simple lien ne suffit pas). */
+export async function downloadFile(path, fallbackName) {
+  const token = tokenStore.get();
+  const res = await fetch(`/api${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null));
+  const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await res.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
 const dateFormat = new Intl.DateTimeFormat('fr-CA', {
   weekday: 'long',
   day: 'numeric',

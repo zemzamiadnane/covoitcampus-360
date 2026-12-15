@@ -63,10 +63,50 @@ export default function TripDetail() {
         )}
 
         {!isDriver && <PassengerPanel trip={trip} onChange={load} />}
+        {isDriver && <CancelTripPanel trip={trip} onChange={load} />}
       </section>
 
       {isDriver && <DriverRequests trip={trip} onChange={load} />}
     </>
+  );
+}
+
+/** Côté conducteur : annuler tout le trajet (US-06). Les passagers sont prévenus. */
+function CancelTripPanel({ trip, onChange }) {
+  const [message, setMessage] = useState({ kind: 'error', text: '' });
+  const [busy, setBusy] = useState(false);
+  const open = ['PUBLISHED', 'FULL'].includes(trip.status) && new Date(trip.departAt) > new Date();
+
+  if (trip.status === 'CANCELLED') {
+    return <div className="booking-panel"><Alert kind="info">Ce trajet est annulé. Les passagers ont été prévenus.</Alert></div>;
+  }
+  if (!open) return null;
+
+  async function cancelTrip() {
+    const booked = trip.seatsOffered - trip.seatsAvailable;
+    const warning = booked > 0
+      ? `Annuler ce trajet ? ${booked} passager(s) accepté(s) et toutes les demandes en attente seront annulés et prévenus.`
+      : 'Annuler ce trajet ? Les demandes en attente seront annulées et prévenues.';
+    if (!window.confirm(warning)) return;
+    setBusy(true);
+    setMessage({ kind: 'error', text: '' });
+    try {
+      await api(`/trips/${trip.id}/cancel`, { method: 'PATCH' });
+      await onChange();
+    } catch (e) {
+      setMessage({ kind: 'error', text: e.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="booking-panel">
+      <Alert kind={message.kind}>{message.text}</Alert>
+      <button type="button" className="button-danger" onClick={cancelTrip} disabled={busy}>
+        {busy ? 'Annulation…' : 'Annuler ce trajet'}
+      </button>
+    </div>
   );
 }
 

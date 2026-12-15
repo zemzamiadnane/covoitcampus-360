@@ -4,13 +4,23 @@ const error = { $ref: '#/components/schemas/Error' };
 const errorResponse = (description) => ({ description, content: { 'application/json': { schema: error } } });
 const json = (schema) => ({ content: { 'application/json': { schema } } });
 const secured = [{ bearerAuth: [] }];
+const periodParams = (withStatusAndPage) => [
+  { name: 'from', in: 'query', description: 'AAAA-MM-JJ (date de départ, heure locale)', schema: { type: 'string', format: 'date' } },
+  { name: 'to', in: 'query', description: 'AAAA-MM-JJ', schema: { type: 'string', format: 'date' } },
+  ...(withStatusAndPage
+    ? [
+        { name: 'status', in: 'query', schema: { type: 'string', enum: ['PUBLISHED', 'FULL', 'CANCELLED', 'COMPLETED'] } },
+        { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } },
+      ]
+    : []),
+];
 
 export const openApiSpec = {
   openapi: '3.0.3',
   info: {
     title: 'CovoitCampus 360 — API',
-    version: '0.2.0',
-    description: 'Plateforme de covoiturage collégiale. Sprints 1 et 2 : comptes, profil, véhicule, trajets, recherche et réservations.',
+    version: '0.3.0',
+    description: 'Plateforme de covoiturage collégiale. Sprints 1 à 3 : comptes, profil, véhicule, trajets, recherche, réservations, annulation de trajet, tableau de bord et export CSV.',
   },
   servers: [{ url: '/api' }],
   components: {
@@ -266,6 +276,48 @@ export const openApiSpec = {
     },
     '/me/notifications/read': {
       post: { tags: ['Notifications'], security: secured, summary: 'Tout marquer comme lu', responses: { 204: { description: 'OK' } } },
+    },
+    '/trips/{id}/cancel': {
+      patch: {
+        tags: ['Trajets'],
+        security: secured,
+        summary: 'Annuler mon trajet : toutes les réservations actives sont annulées et les passagers notifiés',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: {
+          200: { description: 'Trajet annulé', ...json({ $ref: '#/components/schemas/Trip' }) },
+          404: errorResponse('Trajet introuvable ou pas le vôtre'),
+          409: errorResponse('Trajet déjà annulé ou déjà parti'),
+        },
+      },
+    },
+    '/admin/dashboard': {
+      get: {
+        tags: ['Administration'],
+        security: secured,
+        summary: 'Indicateurs d\'usage et d\'impact sur une période (par défaut : 30 jours avant et après aujourd\'hui)',
+        description:
+          'Taux de remplissage = places réservées ÷ places offertes (trajets non annulés). Taux d\'annulation = réservations annulées ÷ réservations créées. Km partagés = somme des distances des réservations effectuées. CO2 évité = km partagés × 0,192 kg.',
+        parameters: periodParams(false),
+        responses: { 200: { description: 'Indicateurs, série quotidienne et trajets les plus fréquents' }, 403: errorResponse('Rôle administrateur requis') },
+      },
+    },
+    '/admin/trips': {
+      get: {
+        tags: ['Administration'],
+        security: secured,
+        summary: 'Liste filtrée des trajets (20 par page)',
+        parameters: periodParams(true),
+        responses: { 200: { description: 'Page de trajets' }, 403: errorResponse('Rôle administrateur requis') },
+      },
+    },
+    '/admin/trips.csv': {
+      get: {
+        tags: ['Administration'],
+        security: secured,
+        summary: 'Export CSV de la liste filtrée (séparateur « ; », UTF-8 avec BOM, pour Excel en français)',
+        parameters: periodParams(false).concat([{ name: 'status', in: 'query', schema: { type: 'string', enum: ['PUBLISHED', 'FULL', 'CANCELLED', 'COMPLETED'] } }]),
+        responses: { 200: { description: 'Fichier CSV', content: { 'text/csv': {} } }, 403: errorResponse('Rôle administrateur requis') },
+      },
     },
     '/admin/audit': {
       get: {

@@ -131,3 +131,21 @@ export const bookingActionSchema = z.object({
     errorMap: () => ({ message: 'Action inconnue.' }),
   }),
 });
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date invalide (format AAAA-MM-JJ).');
+const blankToUndefined = (schema) => schema.optional().or(z.literal('').transform(() => undefined));
+
+/** Filtres administrateur (US-07, US-15) : période de dates de départ et statut facultatifs. */
+export const periodQuerySchema = z
+  .object({
+    from: blankToUndefined(isoDate),
+    to: blankToUndefined(isoDate),
+    status: blankToUndefined(
+      z.enum(['PUBLISHED', 'FULL', 'CANCELLED', 'COMPLETED'], { errorMap: () => ({ message: 'Statut inconnu.' }) }),
+    ),
+    page: z.coerce.number().int().min(1).default(1),
+  })
+  .refine((q) => !q.from || !q.to || q.from <= q.to, {
+    message: 'La date de début doit précéder la date de fin.',
+    path: ['to'],
+  });

@@ -2,9 +2,11 @@ import { config } from '../config.js';
 import { query, withTransaction } from '../db/pool.js';
 import { badRequest, conflict, notFound } from '../errors.js';
 import { estimatedRoadKm } from '../domain/distance.js';
-import { checkTripRules } from '../domain/tripRules.js';
+import { checkCanCancelTrip, checkTripRules } from '../domain/tripRules.js';
 import { serializeTrip } from '../domain/privacy.js';
+import { ACTIVE_STATUSES, isLateCancellation } from '../domain/bookingStateMachine.js';
 import { audit } from './auditService.js';
+import { notify } from './notificationService.js';
 
 export const PAGE_SIZE = 10;
 
@@ -140,4 +142,58 @@ export async function getTrip(tripId, viewer) {
     [tripId, viewer.id],
   );
   return serializeTrip(row, { viewer, viewerBookingStatus: booking?.status });
+}
+
+/**
+ * Annulation d'un trajet par son conducteur (US-06) : le trajet passe à Annulé et chaque réservation
+ * active passe à Annulée, avec historique, audit et notification au passager. Tout ou rien (transaction).
+ */
+export async function cancelTrip(viewer, tripId) {
+  await withTransaction(async (client) => {
+    const { rows: [trip] } = await client.query(
+      'SELECT id, driver_id, status, depart_at FROM trips WHERE id = $1 FOR UPDATE',
+      [tripId],
+    );
+    if (!trip || trip.driver_id !== viewer.id) throw notFound('Trajet introuvable.');
+
+    const refusal = checkCanCancelTrip({ trip });
+    if (refusal) throw conflict(refusal);
+
+    const late = isLateCancellation(trip.depart_at);
+    const { rows: bookings } = await client.query(
+      `SELECT id, passenger_id, status FROM bookings
+       WHERE trip_id = $1 AND status = ANY($2::text[]) FOR UPDATE`,
+      [tripId, ACTIVE_STATUSES],
+    );
+
+    for (const b of bookings) {
+      await client.query(
+        `UPDATE bookings SET status = 'CANCELLED', late_cancellation = (late_cancellation OR $2), updated_at = now()
+         WHERE id = $1`,
+        [b.id, late],
+      );
+      await client.query(
+        `INSERT INTO booking_history (booking_id, from_status, to_status, actor_id) VALUES ($1, $2, 'CANCELLED', $3)`,
+        [b.id, b.status, viewer.id],
+      );
+      await audit(client, {
+        actorId: viewer.id,
+        action: 'BOOKING_CANCELLED',
+        entity: 'booking',
+        entityId: b.id,
+        details: { tripId, from: b.status, to: 'CANCELLED', reason: 'TRIP_CANCELLED' },
+      });
+      await notify(client, b.passenger_id, 'TRIP_CANCELLED', { bookingId: b.id, tripId });
+    }
+
+    await client.query(`UPDATE trips SET status = 'CANCELLED', updated_at = now() WHERE id = $1`, [tripId]);
+    await audit(client, {
+      actorId: viewer.id,
+      action: 'TRIP_CANCELLED',
+      entity: 'trip',
+      entityId: tripId,
+      details: { bookingsCancelled: bookings.length, late },
+    });
+  });
+  return getTrip(tripId, viewer);
 }

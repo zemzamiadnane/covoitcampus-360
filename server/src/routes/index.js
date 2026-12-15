@@ -9,6 +9,7 @@ import {
   idParamSchema,
   loginSchema,
   pageQuerySchema,
+  periodQuerySchema,
   profileSchema,
   registerSchema,
   searchTripsSchema,
@@ -20,6 +21,7 @@ import * as tripService from '../services/tripService.js';
 import * as bookingService from '../services/bookingService.js';
 import * as notificationService from '../services/notificationService.js';
 import { listAuditEvents } from '../services/auditService.js';
+import * as adminService from '../services/adminService.js';
 
 /** Express 4 ne transmet pas les rejets de promesse : on les envoie au gestionnaire d'erreurs. */
 const handle = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -90,6 +92,10 @@ export function buildApiRouter() {
     res.status(201).json(await tripService.createTrip(req.user, req.valid.body));
   }));
 
+  api.patch('/trips/:id/cancel', requireRole('DRIVER'), validate(idParamSchema, 'params'), handle(async (req, res) => {
+    res.json(await tripService.cancelTrip(req.user, req.valid.params.id));
+  }));
+
   // --- Réservations (F-05, F-06, F-07) ---
   api.post('/trips/:id/bookings', requireRole('PASSENGER'), validate(idParamSchema, 'params'), handle(async (req, res) => {
     res.status(201).json(await bookingService.requestBooking(req.user, req.valid.params.id));
@@ -111,6 +117,20 @@ export function buildApiRouter() {
   // --- Administration (F-12) ---
   api.get('/admin/audit', requireRole('ADMIN'), validate(pageQuerySchema, 'query'), handle(async (req, res) => {
     res.json(await listAuditEvents(req.valid.query));
+  }));
+
+  // --- Tableau de bord et export (F-09, US-07, US-15) ---
+  api.get('/admin/dashboard', requireRole('ADMIN'), validate(periodQuerySchema, 'query'), handle(async (req, res) => {
+    res.json(await adminService.getDashboard(req.valid.query));
+  }));
+  api.get('/admin/trips', requireRole('ADMIN'), validate(periodQuerySchema, 'query'), handle(async (req, res) => {
+    res.json(await adminService.listTrips(req.valid.query));
+  }));
+  api.get('/admin/trips.csv', requireRole('ADMIN'), validate(periodQuerySchema, 'query'), handle(async (req, res) => {
+    const { filename, body } = await adminService.exportTripsCsv(req.valid.query);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(body);
   }));
 
   return api;

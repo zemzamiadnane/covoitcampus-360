@@ -4,7 +4,7 @@ Plateforme web de covoiturage pour la communauté collégiale : publier un traje
 
 Projet intégrateur 1 (420-6A2-UC) · Réalisation : Adnane Zemzami · Enseignante : Ilham Bouraoui
 
-**État actuel : sprint 2** — comptes et rôles, profil et véhicule, publication de trajets, **recherche par zone, date et heure**, **demande de place, acceptation ou refus, confirmation, annulation**, historique des statuts, notifications dans l'application, protection contre la surréservation, matrice de confidentialité, journal d'audit.
+**État actuel : sprint 3 (bêta, MVP complet)** — comptes et rôles, profil et véhicule, publication et annulation de trajets, recherche par zone, date et heure, réservations (demande, acceptation, refus, confirmation, annulation) sans surréservation, historique, notifications dans l'application avec rappel 1 h avant le départ, tableau de bord administrateur (5 indicateurs dont le CO2 évité), liste filtrée et export CSV, matrice de confidentialité, journal d'audit.
 
 ## Pile technique
 
@@ -56,7 +56,15 @@ Mot de passe pour tous : `Demo1234!` (données entièrement fictives).
 6. Revenir avec Sarah, ouvrir « Mes réservations » : statut « Acceptée », point de rencontre et téléphone du conducteur visibles. Confirmer, puis annuler : la place est libérée et l'historique montre chaque étape.
 7. Se connecter avec Julie : l'onglet Audit liste chaque transition.
 
+**Sprint 3 — annuler, mesurer, exporter**
+
+8. Avec Marc, ouvrir un de ses trajets à venir ayant une demande, puis « Annuler ce trajet » : le passager reçoit une notification (cloche en haut à droite).
+9. Avec Julie, ouvrir « Tableau de bord » : 5 indicateurs calculés sur les données de démonstration (dont les trajets des deux dernières semaines), places réservées par jour et trajets les plus fréquents.
+10. Filtrer la liste par statut « Terminé », puis « Exporter en CSV » : le fichier s'ouvre directement dans Excel (séparateur « ; », accents conservés).
+
 **Preuve d'absence de surréservation** : `npm run test:integration` dans `server/` (test « 20 acceptations simultanées pour la dernière place : une seule réussit »). Voir aussi `docs/adr/0004-reservation-sans-surreservation.md`.
+
+**Preuve des indicateurs** : le test « les 5 indicateurs correspondent aux calculs faits à la main » (`server/test/integration/sprint3.test.js`) utilise 10 trajets, 40 places offertes, 30 réservées et 3 annulations : remplissage 75 %, annulation 9,09 %, 210 km partagés, 40,32 kg de CO2 évité.
 
 ## Développement sans Docker pour l'API et le client
 

@@ -1,6 +1,7 @@
 import { Link, Navigate, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthContext.jsx';
 import { BOOKING_STATUS_LABELS, formatDate, formatMoney, formatShortDate, TRIP_STATUS_LABELS } from './api.js';
+import NotificationBell from './NotificationBell.jsx';
 
 export function Nav() {
   const { user, hasRole, logout } = useAuth();
@@ -15,8 +16,10 @@ export function Nav() {
               <li><NavLink to="/mes-reservations">Mes réservations</NavLink></li>
               {hasRole('DRIVER') && <li><NavLink to="/publier">Publier</NavLink></li>}
               {hasRole('DRIVER') && <li><NavLink to="/mes-trajets">Mes trajets</NavLink></li>}
+              {hasRole('ADMIN') && <li><NavLink to="/admin/tableau-de-bord">Tableau de bord</NavLink></li>}
               {hasRole('ADMIN') && <li><NavLink to="/admin/audit">Audit</NavLink></li>}
               <li><NavLink to="/profil">Profil</NavLink></li>
+              <li><NotificationBell /></li>
               <li><button type="button" className="link-button" onClick={logout}>Déconnexion</button></li>
             </>
           ) : (

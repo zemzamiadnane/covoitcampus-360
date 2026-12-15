@@ -40,6 +40,21 @@ export function checkTripRules({ departAt, originZoneId, destZoneId, seatsOffere
   return errors;
 }
 
+/**
+ * Le conducteur peut-il annuler ce trajet (US-06) ?
+ * @returns {string | null} message d'erreur, ou null si l'annulation est permise
+ */
+export function checkCanCancelTrip({ trip, now = new Date() }) {
+  if (trip.status === 'CANCELLED') return 'Ce trajet est déjà annulé.';
+  if (trip.status === 'COMPLETED' || new Date(trip.depart_at) <= now) {
+    return 'Ce trajet est déjà parti : il ne peut plus être annulé.';
+  }
+  return null;
+}
+
+/** Durée estimée d'un trajet avant qu'il soit considéré comme terminé (tâche planifiée). */
+export const COMPLETION_DELAY_HOURS = 2;
+
 /** Statut d'un trajet selon les places restantes (Publié ⇄ Complet). */
 export function statusForSeats(currentStatus, seatsAvailable) {
   if (currentStatus === 'CANCELLED' || currentStatus === 'COMPLETED') return currentStatus;

@@ -52,6 +52,77 @@ const TRIPS = [
   { driver: 'nadia.conductrice@covoit.test', from: 'Gare intermodale', to: 'Campus', at: inDays(3, 9, 15), seats: 2, contribution: 2, meeting: 'Quai B de la gare fictive' },
 ];
 
+// Historique des deux dernières semaines, pour que le tableau de bord ait des chiffres à montrer.
+// done = passagers dont la réservation est effectuée ; cancelled = passagers qui ont annulé.
+const PAST_TRIPS = [
+  { driver: 'marc', from: 'Secteur Nord', to: 'Campus', daysAgo: 1, seats: 3, done: ['sarah', 'karim'], cancelled: [] },
+  { driver: 'marc', from: 'Campus', to: 'Secteur Nord', daysAgo: 1, hour: 17, seats: 3, done: ['sarah'], cancelled: ['karim'] },
+  { driver: 'nadia', from: 'Les Érables', to: 'Campus', daysAgo: 2, seats: 4, done: ['sarah', 'karim', 'julie'], cancelled: [] },
+  { driver: 'marc', from: 'Secteur Nord', to: 'Campus', daysAgo: 3, seats: 3, done: ['karim'], cancelled: ['sarah'] },
+  { driver: 'nadia', from: 'Gare intermodale', to: 'Campus', daysAgo: 4, seats: 4, done: ['julie', 'sarah'], cancelled: [] },
+  { driver: 'marc', from: 'Secteur Nord', to: 'Campus', daysAgo: 6, seats: 3, done: ['sarah', 'karim', 'julie'], cancelled: [] },
+  { driver: 'nadia', from: 'Les Érables', to: 'Campus', daysAgo: 7, seats: 4, done: [], cancelled: ['karim'], tripCancelled: true },
+  { driver: 'nadia', from: 'Campus', to: 'Les Érables', daysAgo: 9, hour: 16, seats: 4, done: ['karim', 'sarah'], cancelled: [] },
+  { driver: 'marc', from: 'Secteur Nord', to: 'Campus', daysAgo: 10, seats: 3, done: ['sarah', 'julie'], cancelled: ['karim'] },
+];
+const SHORT = {
+  marc: 'marc.conducteur@covoit.test',
+  nadia: 'nadia.conductrice@covoit.test',
+  sarah: 'sarah.passagere@covoit.test',
+  karim: 'karim.passager@covoit.test',
+  julie: 'julie.admin@covoit.test',
+};
+
+async function seedPastTrips(client, userByEmail, zoneByName) {
+  for (const t of PAST_TRIPS) {
+    const driver = userByEmail.get(SHORT[t.driver]);
+    const from = zoneByName.get(t.from);
+    const to = zoneByName.get(t.to);
+    const departAt = inDays(-t.daysAgo, t.hour ?? 7, 30);
+    const status = t.tripCancelled ? 'CANCELLED' : 'COMPLETED';
+    const { rows: [trip] } = await client.query(
+      `INSERT INTO trips (driver_id, vehicle_id, origin_zone_id, dest_zone_id, meeting_point, depart_at,
+                          seats_offered, seats_available, contribution, distance_km, status)
+       VALUES ($1, $2, $3, $4, 'Point de rencontre fictif', $5, $6, $7, 4, $8, $9) RETURNING id`,
+      [driver.id, driver.vehicleId, from.id, to.id, departAt, t.seats, t.seats - t.done.length,
+        estimatedRoadKm(from, to), status],
+    );
+
+    const hoursBefore = (h) => new Date(departAt.getTime() - h * 3_600_000);
+    const addBooking = async (who, finalStatus, steps) => {
+      const passenger = userByEmail.get(SHORT[who]);
+      const { rows: [b] } = await client.query(
+        `INSERT INTO bookings (trip_id, passenger_id, status, created_at, updated_at) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+        [trip.id, passenger.id, finalStatus, hoursBefore(30), steps.at(-1).at],
+      );
+      let previous = null;
+      for (const step of steps) {
+        await client.query(
+          'INSERT INTO booking_history (booking_id, from_status, to_status, actor_id, at) VALUES ($1, $2, $3, $4, $5)',
+          [b.id, previous, step.to, step.actor === 'driver' ? driver.id : step.actor === 'system' ? null : passenger.id, step.at],
+        );
+        previous = step.to;
+      }
+    };
+
+    for (const who of t.done) {
+      await addBooking(who, 'COMPLETED', [
+        { to: 'REQUESTED', actor: 'passenger', at: hoursBefore(30) },
+        { to: 'ACCEPTED', actor: 'driver', at: hoursBefore(26) },
+        { to: 'CONFIRMED', actor: 'passenger', at: hoursBefore(20) },
+        { to: 'COMPLETED', actor: 'system', at: hoursBefore(-2) },
+      ]);
+    }
+    for (const who of t.cancelled) {
+      await addBooking(who, 'CANCELLED', [
+        { to: 'REQUESTED', actor: 'passenger', at: hoursBefore(30) },
+        { to: 'ACCEPTED', actor: 'driver', at: hoursBefore(26) },
+        { to: 'CANCELLED', actor: t.tripCancelled ? 'driver' : 'passenger', at: hoursBefore(12) },
+      ]);
+    }
+  }
+}
+
 export async function seed() {
   const { rows } = await pool.query('SELECT COUNT(*)::int AS n FROM users');
   if (rows[0].n > 0) {
@@ -104,8 +175,13 @@ export async function seed() {
         [driver.id, driver.vehicleId, from.id, to.id, t.meeting, t.at, t.seats, t.contribution, estimatedRoadKm(from, to)],
       );
     }
+
+    await seedPastTrips(client, userByEmail, zoneByName);
   });
-  logger.info({ users: USERS.length, zones: ZONES.length, trips: TRIPS.length }, 'Données de démonstration créées');
+  logger.info(
+    { users: USERS.length, zones: ZONES.length, trips: TRIPS.length, pastTrips: PAST_TRIPS.length },
+    'Données de démonstration créées',
+  );
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
