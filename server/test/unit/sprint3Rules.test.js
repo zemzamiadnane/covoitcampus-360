@@ -41,7 +41,7 @@ test('indicateurs : aucune division par zéro sur une période vide', () => {
 
 test('CSV : séparateur « ; », virgule décimale, BOM et fins de ligne Windows', () => {
   const csv = toCsv([{ header: 'Trajet', value: (r) => r.name }, { header: 'Km', value: (r) => r.km }], [{ name: 'Nord → Campus', km: 11.6 }]);
-  assert.equal(csv, '﻿Trajet;Km\r\nNord → Campus;11,6\r\n');
+  assert.equal(csv, '\uFEFFTrajet;Km\r\nNord → Campus;11,6\r\n');
 });
 
 test('CSV : guillemets, points-virgules et retours à la ligne sont échappés', () => {

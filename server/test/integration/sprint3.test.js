@@ -177,7 +177,7 @@ describe('Liste filtrée et export CSV (US-15)', () => {
     assert.equal(res.status, 200);
     assert.match(res.headers['content-type'], /text\/csv/);
     assert.match(res.headers['content-disposition'], /trajets_2027-03-01_2027-03-01\.csv/);
-    const lines = res.text.replace(/^﻿/, '').trim().split('\r\n');
+    const lines = res.text.replace(/^\uFEFF/, '').trim().split('\r\n');
     assert.equal(lines.length, 11);
     assert.match(lines[0], /^Identifiant;Départ \(heure locale\);Origine;Destination/);
     assert.match(lines[1], /;Parc industriel;Quartier des Pins;Marc Gagnon;Publié;4;3;/);

@@ -3,7 +3,7 @@
 // pour que les accents s'affichent correctement à l'ouverture par double-clic.
 
 export const SEPARATOR = ';';
-const BOM = '﻿';
+const BOM = '\uFEFF';
 
 /**
  * Neutralise l'injection de formule : une cellule qui commence par = + - @ (ou tabulation / retour)

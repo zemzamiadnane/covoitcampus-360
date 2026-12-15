@@ -10,7 +10,6 @@ export function notFoundHandler(req, res) {
 }
 
 /** Gestion centralisée des erreurs : jamais de trace de pile ni de détail SQL dans la réponse. */
-// eslint-disable-next-line no-unused-vars
 export function errorHandler(err, req, res, _next) {
   if (err instanceof AppError) {
     return res.status(err.status).json({ error: { code: err.code, message: err.message, details: err.details } });
