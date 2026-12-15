@@ -30,6 +30,12 @@ Dans **Mes réservations**, cliquez sur **Annuler**. Une annulation à moins de 
 
 Chaque réservation garde son **historique** : date et auteur de chaque changement de statut.
 
+### Évaluer et signaler
+
+Après un trajet effectué, **Mes réservations** propose d'**évaluer le conducteur** : 1 à 5 étoiles et un commentaire facultatif, une seule fois par trajet. La note moyenne de chaque conducteur s'affiche sur ses trajets, et la vôtre dans votre **Profil**.
+
+Si un problème survient (comportement, sécurité, annulations répétées), le lien **Signaler un problème** envoie un message à l'équipe de modération. Il est disponible dès que la réservation a été acceptée.
+
 ## Conducteur
 
 ### Déclarer son véhicule
@@ -40,11 +46,17 @@ Dans **Profil**, remplissez **Mon véhicule** (marque, modèle, couleur, plaque,
 
 **Publier** : zone de départ et de destination, date et heure (au moins 30 minutes à l'avance, au plus 60 jours), nombre de places (au plus celles du véhicule), contribution suggérée (indicative, aucun paiement en ligne) et point de rencontre précis. Une erreur s'affiche sous le champ concerné.
 
+### Publier un trajet récurrent
+
+Cochez **Trajet récurrent**, choisissez les jours (par exemple du lundi au vendredi), l'heure de départ et la date de fin (60 jours au maximum). Un trajet est créé pour chaque jour choisi ; chacun se réserve et s'annule séparément.
+
 ### Gérer les demandes
 
 Sur la page du trajet, la section **Demandes reçues** liste les passagers. Cliquez sur **Accepter** ou **Refuser**. Une place n'est prise qu'à l'acceptation : deux acceptations simultanées pour la dernière place sont impossibles. Quand il ne reste aucune place, le trajet passe à « Complet » et disparaît de la recherche.
 
 Après le départ, marquez une réservation confirmée comme **Trajet effectué** ou **Passager absent**. Sans action de votre part, le trajet passe automatiquement à « Terminé » 2 heures après le départ.
+
+Pour chaque passager, la section affiche sa **note moyenne**. Après le trajet, vous pouvez **évaluer** chaque passager et **signaler un problème**.
 
 ### Annuler un trajet
 
@@ -54,6 +66,7 @@ Sur la page du trajet, cliquez sur **Annuler ce trajet**. Toutes les réservatio
 
 - **Tableau de bord** : choisissez une période (par défaut, 30 jours avant et après aujourd'hui). Cinq indicateurs : trajets publiés, taux de remplissage, taux d'annulation, kilomètres partagés et CO2 évité (0,192 kg par passager-km). S'y ajoutent les places réservées par jour et les trajets les plus fréquents.
 - **Liste des trajets** : filtrez par statut, puis **Exporter en CSV**. Le fichier s'ouvre directement dans Excel en français.
+- **Signalements** : lisez le motif, l'historique de la personne visée (nombre de signalements, note moyenne), puis **Classer sans suite** ou **Suspendre le compte**. Un compte suspendu ne peut plus se connecter et ses trajets disparaissent de la recherche ; **Réactiver le compte** annule la suspension. Le signaleur est informé de la décision.
 - **Audit** : chaque action sensible (inscription, véhicule, trajet, réservation, annulation), avec son auteur et sa date.
 
 ## Comptes de démonstration

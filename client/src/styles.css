@@ -172,3 +172,34 @@ td { font-variant-numeric: tabular-nums; }
 .daily-fill { width: 100%; background: var(--primary); border-radius: 4px 4px 0 0; }
 .daily-col:hover .daily-track { outline: 2px solid var(--focus); outline-offset: 1px; }
 .daily-label { position: absolute; bottom: -1.4rem; font-size: 0.7rem; color: var(--muted); white-space: nowrap; }
+
+/* --- Sprint 5 : évaluations, signalements, récurrence --- */
+.rating { font-weight: 600; white-space: nowrap; color: var(--text); }
+.rating > span[aria-hidden] { color: #b45309; }
+.rating-none { font-weight: 400; color: var(--muted); }
+.stars { color: #b45309; letter-spacing: 1px; }
+
+.feedback-form { display: grid; gap: 0.5rem; margin-top: 0.5rem; padding: 0.75rem; border: 1px dashed var(--border); border-radius: 8px; }
+.feedback-form fieldset { border: 0; padding: 0; gap: 0.5rem; }
+.star-input { display: flex; gap: 0.25rem; }
+.star-input label { cursor: pointer; font-size: 1.6rem; line-height: 1; color: #c4cad3; }
+.star-input label.on { color: #b45309; }
+.star-input input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.star-input label:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.report-link { color: var(--muted); font-size: 0.9rem; text-decoration: underline; justify-self: start; }
+.report-link:hover { color: var(--error); }
+
+.day-picker { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.day-picker label {
+  cursor: pointer; padding: 0.4rem 0.75rem; border: 1px solid #8a94a3; border-radius: 999px; font-weight: 600; user-select: none;
+}
+.day-picker label.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.day-picker input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.day-picker label:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+.report-card h3 { display: flex; align-items: center; gap: 0.5rem; }
+.report-card blockquote { margin: 0.5rem 0; padding: 0.5rem 0.9rem; border-left: 3px solid var(--border); color: var(--text); }
+.report-open { background: #fff4e5; color: #8a4b00; }
+.report-resolved { background: var(--error-bg); color: var(--error); }
+.report-dismissed { background: #eceff3; color: var(--muted); }
+.comment-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.4rem; }

@@ -17,6 +17,7 @@ export function Nav() {
               {hasRole('DRIVER') && <li><NavLink to="/publier">Publier</NavLink></li>}
               {hasRole('DRIVER') && <li><NavLink to="/mes-trajets">Mes trajets</NavLink></li>}
               {hasRole('ADMIN') && <li><NavLink to="/admin/tableau-de-bord">Tableau de bord</NavLink></li>}
+              {hasRole('ADMIN') && <li><NavLink to="/admin/signalements">Signalements</NavLink></li>}
               {hasRole('ADMIN') && <li><NavLink to="/admin/audit">Audit</NavLink></li>}
               <li><NavLink to="/profil">Profil</NavLink></li>
               <li><NotificationBell /></li>
@@ -78,6 +79,18 @@ export function StatusBadge({ status }) {
   return <span className={`badge badge-${status.toLowerCase()}`}>{TRIP_STATUS_LABELS[status] ?? status}</span>;
 }
 
+const oneDecimal = new Intl.NumberFormat('fr-CA', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** « ★ 4,6 (12 avis) » ou « Aucun avis » (US-09). */
+export function RatingBadge({ rating }) {
+  if (!rating || rating.count === 0) return <span className="rating rating-none">Aucun avis</span>;
+  return (
+    <span className="rating" aria-label={`Note moyenne ${oneDecimal.format(rating.average)} sur 5, ${rating.count} avis`}>
+      <span aria-hidden="true">★</span> {oneDecimal.format(rating.average)} <span className="hint">({rating.count} avis)</span>
+    </span>
+  );
+}
+
 export function BookingBadge({ status }) {
   return <span className={`badge booking-${status.toLowerCase()}`}>{BOOKING_STATUS_LABELS[status] ?? status}</span>;
 }
@@ -118,7 +131,7 @@ export function TripCard({ trip }) {
         <div><dt>Places libres</dt><dd>{trip.seatsAvailable} / {trip.seatsOffered}</dd></div>
         <div><dt>Contribution suggérée</dt><dd>{formatMoney(trip.contribution)}</dd></div>
         <div><dt>Distance</dt><dd>{trip.distanceKm} km</dd></div>
-        <div><dt>Conducteur</dt><dd>{trip.driver.firstName} {trip.driver.lastName}</dd></div>
+        <div><dt>Conducteur</dt><dd>{trip.driver.firstName} {trip.driver.lastName} <RatingBadge rating={trip.driver.rating} /></dd></div>
       </dl>
     </article>
   );

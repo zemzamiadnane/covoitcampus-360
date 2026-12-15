@@ -6,8 +6,8 @@ Tous les tests automatiques sont lancés par la CI GitHub Actions à chaque envo
 
 | Niveau | Outil | Fichiers | Ce qui est vérifié |
 | --- | --- | --- | --- |
-| Unitaires | `node:test` | `server/test/unit/` | Règles métier pures : distance, règles de publication, machine à états des réservations, confidentialité, indicateurs, CSV |
-| Intégration API + BD | `node:test` + Supertest + PostgreSQL | `server/test/integration/sprint1.test.js`, `sprint2.test.js`, `sprint3.test.js` | Chaque route : cas nominal, données invalides, accès interdit, transitions de statut |
+| Unitaires | `node:test` | `server/test/unit/` | Règles métier pures : distance, règles de publication, machine à états des réservations, confidentialité, indicateurs, CSV, dates récurrentes, évaluations |
+| Intégration API + BD | `node:test` + Supertest + PostgreSQL | `server/test/integration/sprint1.test.js` à `sprint5.test.js` | Chaque route : cas nominal, données invalides, accès interdit, transitions de statut |
 | Sécurité (négatifs) | `node:test` + Supertest | `server/test/integration/security.test.js` | Jetons falsifiés, élévation de rôle, compte suspendu, injection SQL, HTML, corps trop gros, fuites de données, en-têtes |
 | Concurrence | Supertest (20 requêtes simultanées) | `sprint2.test.js` | Aucune surréservation de la dernière place |
 | Performance | autocannon | `server/test/perf/search.perf.js` | 1 000 trajets, 10 connexions, 99e centile sous 2 s |
@@ -25,6 +25,15 @@ Tous les tests automatiques sont lancés par la CI GitHub Actions à chaque envo
 | 5 | Le tableau de bord affiche des chiffres identiques aux calculs faits à la main | `sprint3.test.js` : « les 5 indicateurs correspondent aux calculs faits à la main » (75 %, 9,09 %, 210 km, 40,32 kg) |
 | 6 | Installation sur une machine vierge à partir du README, sans secret dans le dépôt | Job CI « bout en bout » : `docker compose up` sur une machine GitHub neuve, avec un `.env` créé à partir de `.env.example` |
 
+## Fonctions SHOULD et COULD → tests
+
+| Story | Preuve |
+| --- | --- |
+| US-08 Trajets récurrents | `sprint5Rules.test.js` (dates, limite de 60 jours) ; `sprint5.test.js` : jours et heure locale de chaque trajet créé, trajets réservables, refus des récurrences invalides |
+| US-09 Évaluations | `sprint5.test.js` : seulement après un trajet effectué, une seule fois, par les participants, moyenne affichée sur les trajets |
+| US-10 Signalements et modération | `sprint5.test.js` : création, doublon refusé, liste réservée à l'admin, classement, suspension immédiate, réactivation, trajets d'un conducteur suspendu retirés de la recherche, audit |
+| US-16 Notifications | `sprint2.test.js`, `sprint3.test.js` (annulation, rappel sans doublon), `sprint5.test.js` (décision de modération) ; E2E : cloche |
+
 ## Exigences non fonctionnelles → tests
 
 | Exigence | Preuve |
@@ -32,7 +41,7 @@ Tous les tests automatiques sont lancés par la CI GitHub Actions à chaque envo
 | NF-01 Sécurité | `security.test.js` ; algorithme JWT imposé ; rôles relus en base ; limite de 5 tentatives (`sprint1.test.js`) |
 | NF-03 Performance | `search.perf.js`, résultats affichés dans le résumé du job CI « server » |
 | NF-04 Fiabilité | Test de concurrence ; contraintes CHECK et UNIQUE en base |
-| NF-06 Testabilité | 3 jobs CI ; plus de 100 cas de test automatisés |
+| NF-06 Testabilité | 3 jobs CI ; plus de 130 cas de test automatisés |
 | NF-07 Déploiement | Job « bout en bout » : l'image Docker livrée est celle qui est testée |
 
 ## Lancer les tests sur sa machine

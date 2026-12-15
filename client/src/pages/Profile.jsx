@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '../AuthContext.jsx';
 import { api } from '../api.js';
-import { Alert, Field } from '../components.jsx';
+import { Alert, Field, RatingBadge } from '../components.jsx';
 
 export default function Profile() {
   const { user } = useAuth();
@@ -17,6 +17,7 @@ export default function Profile() {
         <ProfileForm />
         <VehicleForm />
       </div>
+      <MyRatings />
     </>
   );
 }
@@ -152,6 +153,34 @@ function VehicleForm() {
         </div>
         <button type="submit">{v ? 'Mettre à jour le véhicule' : 'Déclarer mon véhicule'}</button>
       </form>
+    </section>
+  );
+}
+
+/** Évaluations reçues (US-09) : moyenne et derniers commentaires. */
+function MyRatings() {
+  const { user } = useAuth();
+  const [data, setData] = useState(null);
+
+  useEffect(() => {
+    api(`/users/${user.id}/ratings`).then(setData).catch(() => {});
+  }, [user.id]);
+
+  if (!data) return null;
+  return (
+    <section className="card">
+      <h2>Mes évaluations</h2>
+      <p><RatingBadge rating={data} /></p>
+      {data.comments.length > 0 && (
+        <ul className="comment-list">
+          {data.comments.map((c, i) => (
+            <li key={i}>
+              <span className="stars" aria-label={`${c.score} sur 5`}>{'★'.repeat(c.score)}{'☆'.repeat(5 - c.score)}</span>{' '}
+              « {c.comment} » <span className="hint">— {c.author}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

@@ -4,7 +4,7 @@ Plateforme web de covoiturage pour la communauté collégiale : publier un traje
 
 Projet intégrateur 1 (420-6A2-UC) · Réalisation : Adnane Zemzami · Enseignante : Ilham Bouraoui
 
-**État actuel : sprint 4** — MVP complet (sprints 1 à 3), durci et vérifié : 108 tests automatiques dont 14 tests de sécurité négatifs, test de bout en bout dans un navigateur, mesure de performance sur 1 000 trajets. Voir `docs/plan-de-tests.md`.
+**Version 1.0.0** — toutes les fonctions MUST et SHOULD du cahier des charges, et la fonction COULD de modération : comptes et rôles, véhicule, trajets ponctuels et **récurrents**, recherche, réservations sans surréservation, annulations, notifications et rappels, **évaluations**, **signalements et suspension de comptes**, tableau de bord avec CO2 évité, export CSV, journal d'audit. Vérifiée par plus de 130 tests automatiques, un test de bout en bout et une mesure de performance (`docs/plan-de-tests.md`).
 
 ## Pile technique
 
@@ -61,6 +61,12 @@ Mot de passe pour tous : `Demo1234!` (données entièrement fictives).
 8. Avec Marc, ouvrir un de ses trajets à venir ayant une demande, puis « Annuler ce trajet » : le passager reçoit une notification (cloche en haut à droite).
 9. Avec Julie, ouvrir « Tableau de bord » : 5 indicateurs calculés sur les données de démonstration (dont les trajets des deux dernières semaines), places réservées par jour et trajets les plus fréquents.
 10. Filtrer la liste par statut « Terminé », puis « Exporter en CSV » : le fichier s'ouvre directement dans Excel (séparateur « ; », accents conservés).
+
+**Sprint 5 — récurrence, évaluations, modération**
+
+11. Avec Marc, « Publier », cocher « Trajet récurrent », choisir lundi à vendredi jusqu'à dans 4 semaines : une vingtaine de trajets sont créés d'un coup (« Mes trajets »).
+12. Avec Sarah, « Mes réservations » : le trajet d'hier avec Marc propose « Évaluer Marc ». Donner 5 étoiles ; la note moyenne de Marc apparaît sur ses trajets.
+13. Avec Julie, « Signalements » : le signalement de Marc contre Karim (annulations répétées) est ouvert. « Suspendre le compte », puis essayer de se connecter avec Karim : refusé. « Réactiver le compte » pour revenir en arrière.
 
 **Preuve d'absence de surréservation** : `npm run test:integration` dans `server/` (test « 20 acceptations simultanées pour la dernière place : une seule réussit »). Voir aussi `docs/adr/0004-reservation-sans-surreservation.md`.
 

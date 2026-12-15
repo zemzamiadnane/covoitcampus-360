@@ -21,6 +21,8 @@ Chaque menace retenue a une mesure dans le code et au moins un test automatique 
 | Secret faible en production | L'API refuse de démarrer si `JWT_SECRET` fait moins de 32 caractères | `config.js` | Démarrage Docker de la CI |
 | Secrets dans le dépôt | `.env` ignoré par Git ; seuls les `.env.example` sont versionnés | `.gitignore` | Revue à chaque commit |
 | Surréservation | Transaction + verrou de ligne + contrainte CHECK | `bookingService.js` (ADR 0004) | `sprint2.test.js` : 20 acceptations simultanées |
+| Comportement abusif d'un membre | Signalement par l'autre participant d'une réservation ; suspension par l'admin, effective immédiatement ; trajets du conducteur suspendu retirés de la recherche | `reportService.js`, `tripService.js` | `sprint5.test.js` : « suspendre bloque immédiatement le compte visé » |
+| Faux avis | Évaluation seulement par un participant d'une réservation effectuée, une fois par trajet et par personne | `ratingService.js`, contrainte UNIQUE | `sprint5.test.js` : « Évaluations » |
 | Traçabilité des actions sensibles | Journal d'audit en base, consultable par l'administrateur | `auditService.js` | `sprint1.test.js`, `sprint2.test.js`, `sprint3.test.js` |
 
 ## Limites connues (hors périmètre du MVP)

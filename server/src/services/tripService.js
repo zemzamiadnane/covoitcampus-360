@@ -5,6 +5,7 @@ import { estimatedRoadKm } from '../domain/distance.js';
 import { checkCanCancelTrip, checkTripRules } from '../domain/tripRules.js';
 import { serializeTrip } from '../domain/privacy.js';
 import { ACTIVE_STATUSES, isLateCancellation } from '../domain/bookingStateMachine.js';
+import { checkRecurrence, listRecurringDates, MIN_LEAD_MINUTES } from '../domain/recurrence.js';
 import { audit } from './auditService.js';
 import { notify } from './notificationService.js';
 
@@ -16,12 +17,16 @@ export const TRIP_SELECT = `
          u.first_name AS driver_first_name, u.last_name AS driver_last_name,
          u.phone AS driver_phone, u.email AS driver_email,
          u.pref_non_smoker, u.pref_luggage, u.pref_pets,
-         v.make AS vehicle_make, v.model AS vehicle_model, v.color AS vehicle_color, v.plate AS vehicle_plate
+         v.make AS vehicle_make, v.model AS vehicle_model, v.color AS vehicle_color, v.plate AS vehicle_plate,
+         dr.average AS driver_rating_avg, dr.count AS driver_rating_count
   FROM trips t
   JOIN zones oz ON oz.id = t.origin_zone_id
   JOIN zones dz ON dz.id = t.dest_zone_id
   JOIN users u ON u.id = t.driver_id
-  JOIN vehicles v ON v.id = t.vehicle_id`;
+  JOIN vehicles v ON v.id = t.vehicle_id
+  LEFT JOIN LATERAL (
+    SELECT ROUND(AVG(score)::numeric, 1) AS average, COUNT(*)::int AS count FROM ratings WHERE target_id = t.driver_id
+  ) dr ON TRUE`;
 
 export async function listZones() {
   const { rows } = await query('SELECT id, name FROM zones ORDER BY name');
@@ -99,7 +104,13 @@ export async function searchTrips(viewer, { originZoneId, destZoneId, date, time
     params.push(value);
     return `$${params.length}`;
   };
-  const conditions = [`t.status = 'PUBLISHED'`, 't.depart_at > now()', 't.seats_available > 0'];
+  const conditions = [
+    `t.status = 'PUBLISHED'`,
+    't.depart_at > now()',
+    't.seats_available > 0',
+    // Les trajets d'un conducteur suspendu (US-10) disparaissent de la recherche.
+    'NOT EXISTS (SELECT 1 FROM users su WHERE su.id = t.driver_id AND su.is_suspended)',
+  ];
   // Le fuseau n'est ajouté comme paramètre que s'il sert : PostgreSQL refuse un paramètre inutilisé.
   let tzParam = null;
   const localTime = () => {
@@ -196,4 +207,83 @@ export async function cancelTrip(viewer, tripId) {
     });
   });
   return getTrip(tripId, viewer);
+}
+
+/**
+ * Trajets récurrents (US-08) : crée en une transaction un trajet par jour choisi, à la même heure
+ * locale, jusqu'à la date de fin. Les départs déjà trop proches (aujourd'hui) sont sautés.
+ * @returns {{ scheduleId: number, count: number, firstTripId: number }}
+ */
+export async function createRecurringTrips(viewer, input) {
+  const { rows: [vehicle] } = await query('SELECT id, seats FROM vehicles WHERE owner_id = $1', [viewer.id]);
+  if (!vehicle) throw conflict('Déclarez d\'abord votre véhicule dans votre profil.');
+
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: config.appTimezone }).format(new Date());
+  const recurrenceErrors = checkRecurrence({ today, untilDate: input.untilDate, daysOfWeek: input.daysOfWeek });
+  if (recurrenceErrors.length) throw badRequest('La récurrence est invalide.', recurrenceErrors);
+
+  const { rows: zones } = await query('SELECT id, center_lat, center_lng FROM zones WHERE id = ANY($1::int[])', [
+    [input.originZoneId, input.destZoneId],
+  ]);
+  const origin = zones.find((z) => z.id === input.originZoneId);
+  const dest = zones.find((z) => z.id === input.destZoneId);
+  const zoneErrors = [];
+  if (!origin) zoneErrors.push({ field: 'originZoneId', message: "Zone d'origine inconnue." });
+  if (!dest) zoneErrors.push({ field: 'destZoneId', message: 'Zone de destination inconnue.' });
+  if (zoneErrors.length) throw badRequest('Certaines données sont invalides.', zoneErrors);
+
+  // Dates locales → horodatages, en SQL avec le fuseau du collège (gère l'heure d'été).
+  const dates = listRecurringDates({ fromDate: today, untilDate: input.untilDate, daysOfWeek: input.daysOfWeek });
+  const { rows: slots } = await query(
+    `SELECT (d::date + $2::time) AT TIME ZONE $3 AS depart_at
+     FROM unnest($1::text[]) AS d
+     WHERE (d::date + $2::time) AT TIME ZONE $3 > now() + make_interval(mins => $4)
+     ORDER BY 1`,
+    [dates, input.departTime, config.appTimezone, MIN_LEAD_MINUTES],
+  );
+  if (slots.length === 0) {
+    throw badRequest('La récurrence est invalide.', [
+      { field: 'departTime', message: 'Tous les départs choisis sont déjà passés ou trop proches.' },
+    ]);
+  }
+
+  const ruleErrors = checkTripRules({
+    departAt: slots[0].depart_at,
+    originZoneId: input.originZoneId,
+    destZoneId: input.destZoneId,
+    seatsOffered: input.seatsOffered,
+    vehicleSeats: vehicle.seats,
+  });
+  if (ruleErrors.length) throw badRequest('Le trajet ne respecte pas les règles de publication.', ruleErrors);
+
+  const distanceKm = estimatedRoadKm(
+    { lat: origin.center_lat, lng: origin.center_lng },
+    { lat: dest.center_lat, lng: dest.center_lng },
+  );
+
+  return withTransaction(async (client) => {
+    const { rows: [schedule] } = await client.query(
+      `INSERT INTO recurring_schedules (driver_id, origin_zone_id, dest_zone_id, days_of_week, depart_time, until_date,
+                                        seats_offered, contribution, meeting_point)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+      [viewer.id, input.originZoneId, input.destZoneId, input.daysOfWeek, input.departTime, input.untilDate,
+        input.seatsOffered, input.contribution, input.meetingPoint],
+    );
+    const { rows: trips } = await client.query(
+      `INSERT INTO trips (driver_id, vehicle_id, origin_zone_id, dest_zone_id, meeting_point, depart_at,
+                          seats_offered, seats_available, contribution, distance_km, notes, schedule_id)
+       SELECT $1, $2, $3, $4, $5, d, $6, $6, $7, $8, $9, $10 FROM unnest($11::timestamptz[]) AS d
+       RETURNING id`,
+      [viewer.id, vehicle.id, input.originZoneId, input.destZoneId, input.meetingPoint, input.seatsOffered,
+        input.contribution, distanceKm, input.notes || null, schedule.id, slots.map((s) => s.depart_at)],
+    );
+    await audit(client, {
+      actorId: viewer.id,
+      action: 'RECURRING_CREATED',
+      entity: 'recurring_schedule',
+      entityId: schedule.id,
+      details: { trips: trips.length, daysOfWeek: input.daysOfWeek, departTime: input.departTime, untilDate: input.untilDate },
+    });
+    return { scheduleId: schedule.id, count: trips.length, firstTripId: Math.min(...trips.map((t) => t.id)) };
+  });
 }

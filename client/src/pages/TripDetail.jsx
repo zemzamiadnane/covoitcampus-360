@@ -2,7 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { useAuth } from '../AuthContext.jsx';
 import { ACTIVE_BOOKING_STATUSES, api, formatDate, formatMoney } from '../api.js';
-import { Alert, BookingBadge, BookingHistory, StatusBadge } from '../components.jsx';
+import { Alert, BookingBadge, BookingHistory, RatingBadge, StatusBadge } from '../components.jsx';
+import { GivenRating, RatingForm, ReportLink } from '../feedback.jsx';
+
+const REPORTABLE = ['ACCEPTED', 'CONFIRMED', 'COMPLETED', 'CANCELLED', 'NO_SHOW'];
 
 export default function TripDetail() {
   const { id } = useParams();
@@ -37,7 +40,7 @@ export default function TripDetail() {
           <div><dt>Contribution suggérée</dt><dd>{formatMoney(trip.contribution)}</dd></div>
           <div><dt>Distance estimée</dt><dd>{trip.distanceKm} km</dd></div>
           <div><dt>Véhicule</dt><dd>{trip.vehicle.make} {trip.vehicle.model}, {trip.vehicle.color}{trip.vehicle.plate && ` (${trip.vehicle.plate})`}</dd></div>
-          <div><dt>Conducteur</dt><dd>{trip.driver.firstName} {trip.driver.lastName}</dd></div>
+          <div><dt>Conducteur</dt><dd>{trip.driver.firstName} {trip.driver.lastName} <RatingBadge rating={trip.driver.rating} /></dd></div>
           <div>
             <dt>Préférences</dt>
             <dd>
@@ -193,7 +196,7 @@ function DriverRequests({ trip, onChange }) {
           {bookings.map((b) => (
             <li key={b.id} className="request">
               <div className="request-head">
-                <strong>{b.passenger.firstName} {b.passenger.lastName}</strong>
+                <span><strong>{b.passenger.firstName} {b.passenger.lastName}</strong> <RatingBadge rating={b.passenger.rating} /></span>
                 <BookingBadge status={b.status} />
               </div>
               {b.passenger.phone && <p className="hint">Téléphone : {b.passenger.phone}</p>}
@@ -218,6 +221,9 @@ function DriverRequests({ trip, onChange }) {
                   </>
                 )}
               </div>
+              {b.status === 'COMPLETED' &&
+                (b.myRating ? <GivenRating score={b.myRating} /> : <RatingForm bookingId={b.id} who={b.passenger.firstName} onDone={load} />)}
+              {REPORTABLE.includes(b.status) && <ReportLink bookingId={b.id} who={b.passenger.firstName} />}
               <BookingHistory history={b.history} />
             </li>
           ))}

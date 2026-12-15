@@ -16,10 +16,14 @@ const BOOKING_WITH_TRIP = `
   SELECT b.id AS booking_id, b.status AS booking_status, b.late_cancellation, b.passenger_id,
          b.created_at AS booking_created_at, b.updated_at AS booking_updated_at,
          p.first_name AS passenger_first_name, p.last_name AS passenger_last_name, p.phone AS passenger_phone,
+         pr.average AS passenger_rating_avg, pr.count AS passenger_rating_count,
          x.*
   FROM bookings b
   JOIN users p ON p.id = b.passenger_id
-  JOIN (${TRIP_SELECT}) x ON x.id = b.trip_id`;
+  JOIN (${TRIP_SELECT}) x ON x.id = b.trip_id
+  LEFT JOIN LATERAL (
+    SELECT ROUND(AVG(score)::numeric, 1) AS average, COUNT(*)::int AS count FROM ratings WHERE target_id = b.passenger_id
+  ) pr ON TRUE`;
 
 async function loadHistory(bookingIds) {
   if (bookingIds.length === 0) return new Map();
@@ -36,6 +40,17 @@ async function loadHistory(bookingIds) {
   return byBooking;
 }
 
+/** Notes déjà données par l'utilisateur sur ces trajets, indexées par « trajet:personne notée ». */
+async function loadMyRatings(viewerId, rows) {
+  const tripIds = [...new Set(rows.map((r) => r.id))];
+  if (tripIds.length === 0) return new Map();
+  const { rows: ratings } = await query(
+    'SELECT trip_id, target_id, score FROM ratings WHERE author_id = $1 AND trip_id = ANY($2::int[])',
+    [viewerId, tripIds],
+  );
+  return new Map(ratings.map((r) => [`${r.trip_id}:${r.target_id}`, r.score]));
+}
+
 /** Le passager n'est entièrement visible par le conducteur qu'une fois sa demande acceptée (F-08). */
 function serializePassenger(row) {
   const full = SEAT_HOLDING_STATUSES.includes(row.booking_status) || row.booking_status === 'COMPLETED';
@@ -44,11 +59,13 @@ function serializePassenger(row) {
     firstName: row.passenger_first_name,
     lastName: full ? row.passenger_last_name : `${row.passenger_last_name.charAt(0)}.`,
     ...(full ? { phone: row.passenger_phone ?? null } : {}),
+    rating: { average: row.passenger_rating_avg ?? null, count: row.passenger_rating_count ?? 0 },
   };
 }
 
-function serializeBooking(row, viewer, history) {
+function serializeBooking(row, viewer, history, myRatings = new Map()) {
   const isPassenger = viewer.id === row.passenger_id;
+  const ratedPerson = isPassenger ? row.driver_id : row.passenger_id;
   return {
     id: row.booking_id,
     status: row.booking_status,
@@ -58,6 +75,7 @@ function serializeBooking(row, viewer, history) {
     trip: serializeTrip(row, { viewer, viewerBookingStatus: isPassenger ? row.booking_status : undefined }),
     passenger: serializePassenger(row),
     history: history ?? [],
+    myRating: myRatings.get(`${row.id}:${ratedPerson}`) ?? null,
   };
 }
 
@@ -162,8 +180,8 @@ export async function getBooking(viewer, bookingId) {
   const { rows: [row] } = await query(`${BOOKING_WITH_TRIP} WHERE b.id = $1`, [bookingId]);
   const allowed = row && (row.passenger_id === viewer.id || row.driver_id === viewer.id || viewer.roles.includes('ADMIN'));
   if (!allowed) throw notFound('Réservation introuvable.');
-  const history = await loadHistory([row.booking_id]);
-  return serializeBooking(row, viewer, history.get(row.booking_id));
+  const [history, myRatings] = await Promise.all([loadHistory([row.booking_id]), loadMyRatings(viewer.id, [row])]);
+  return serializeBooking(row, viewer, history.get(row.booking_id), myRatings);
 }
 
 /** Mes réservations comme passager (US-05), avec l'historique des statuts. */
@@ -171,8 +189,8 @@ export async function listMyBookings(viewer) {
   const { rows } = await query(`${BOOKING_WITH_TRIP} WHERE b.passenger_id = $1 ORDER BY x.depart_at DESC, b.id DESC`, [
     viewer.id,
   ]);
-  const history = await loadHistory(rows.map((r) => r.booking_id));
-  return rows.map((row) => serializeBooking(row, viewer, history.get(row.booking_id)));
+  const [history, myRatings] = await Promise.all([loadHistory(rows.map((r) => r.booking_id)), loadMyRatings(viewer.id, rows)]);
+  return rows.map((row) => serializeBooking(row, viewer, history.get(row.booking_id), myRatings));
 }
 
 /** Demandes reçues sur un de mes trajets (conducteur) ou sur n'importe quel trajet (admin). */
@@ -182,9 +200,9 @@ export async function listTripBookings(viewer, tripId) {
     throw notFound('Trajet introuvable.');
   }
   const { rows } = await query(`${BOOKING_WITH_TRIP} WHERE b.trip_id = $1 ORDER BY b.created_at ASC`, [tripId]);
-  const history = await loadHistory(rows.map((r) => r.booking_id));
+  const [history, myRatings] = await Promise.all([loadHistory(rows.map((r) => r.booking_id)), loadMyRatings(viewer.id, rows)]);
   return rows.map((row) => {
-    const b = serializeBooking(row, viewer, history.get(row.booking_id));
+    const b = serializeBooking(row, viewer, history.get(row.booking_id), myRatings);
     delete b.trip; // le conducteur connaît déjà son trajet
     return b;
   });

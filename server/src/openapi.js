@@ -19,8 +19,8 @@ export const openApiSpec = {
   openapi: '3.0.3',
   info: {
     title: 'CovoitCampus 360 — API',
-    version: '0.4.0',
-    description: 'Plateforme de covoiturage collégiale. Sprints 1 à 3 : comptes, profil, véhicule, trajets, recherche, réservations, annulation de trajet, tableau de bord et export CSV.',
+    version: '1.0.0',
+    description: 'Plateforme de covoiturage collégiale. Version 1.0 : comptes, profil, véhicule, trajets ponctuels et récurrents, recherche, réservations, annulation, évaluations, signalements et modération, tableau de bord et export CSV.',
   },
   servers: [{ url: '/api' }],
   components: {
@@ -288,6 +288,96 @@ export const openApiSpec = {
           404: errorResponse('Trajet introuvable ou pas le vôtre'),
           409: errorResponse('Trajet déjà annulé ou déjà parti'),
         },
+      },
+    },
+    '/trips/recurring': {
+      post: {
+        tags: ['Trajets'],
+        security: secured,
+        summary: 'Publier un trajet récurrent : un trajet par jour choisi, à la même heure locale, jusqu\'à la date de fin (60 jours au plus)',
+        requestBody: json({
+          type: 'object',
+          required: ['originZoneId', 'destZoneId', 'seatsOffered', 'meetingPoint', 'daysOfWeek', 'departTime', 'untilDate'],
+          properties: {
+            originZoneId: { type: 'integer' },
+            destZoneId: { type: 'integer' },
+            daysOfWeek: { type: 'array', items: { type: 'integer', minimum: 1, maximum: 7 }, description: '1 = lundi … 7 = dimanche' },
+            departTime: { type: 'string', example: '07:30' },
+            untilDate: { type: 'string', format: 'date' },
+            seatsOffered: { type: 'integer', minimum: 1, maximum: 7 },
+            contribution: { type: 'number' },
+            meetingPoint: { type: 'string' },
+            notes: { type: 'string' },
+          },
+        }),
+        responses: {
+          201: { description: '{ scheduleId, count, firstTripId }' },
+          400: errorResponse('Récurrence ou trajet invalide'),
+          403: errorResponse('Rôle conducteur requis'),
+        },
+      },
+    },
+    '/bookings/{id}/rating': {
+      post: {
+        tags: ['Évaluations et signalements'],
+        security: secured,
+        summary: 'Évaluer l\'autre personne d\'une réservation effectuée (une seule fois)',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        requestBody: json({ type: 'object', required: ['score'], properties: { score: { type: 'integer', minimum: 1, maximum: 5 }, comment: { type: 'string', maxLength: 500 } } }),
+        responses: {
+          201: { description: 'Réservation avec myRating', ...json({ $ref: '#/components/schemas/Booking' }) },
+          404: errorResponse('Réservation introuvable ou vous n\'y participez pas'),
+          409: errorResponse('Trajet pas encore effectué, ou déjà évalué'),
+        },
+      },
+    },
+    '/bookings/{id}/report': {
+      post: {
+        tags: ['Évaluations et signalements'],
+        security: secured,
+        summary: 'Signaler l\'autre personne d\'une réservation acceptée',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        requestBody: json({ type: 'object', required: ['reason'], properties: { reason: { type: 'string', minLength: 10, maxLength: 500 } } }),
+        responses: { 201: { description: 'Signalement ouvert' }, 404: errorResponse('Introuvable'), 409: errorResponse('Déjà signalé ou réservation non acceptée') },
+      },
+    },
+    '/users/{id}/ratings': {
+      get: {
+        tags: ['Évaluations et signalements'],
+        security: secured,
+        summary: 'Note moyenne, nombre d\'évaluations et 5 derniers commentaires reçus',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Résumé' } },
+      },
+    },
+    '/admin/reports': {
+      get: {
+        tags: ['Administration'],
+        security: secured,
+        summary: 'Signalements (ouverts d\'abord)',
+        parameters: [{ name: 'status', in: 'query', schema: { type: 'string', enum: ['OPEN', 'RESOLVED', 'DISMISSED'] } }],
+        responses: { 200: { description: 'Liste' }, 403: errorResponse('Rôle administrateur requis') },
+      },
+    },
+    '/admin/reports/{id}/{action}': {
+      patch: {
+        tags: ['Administration'],
+        security: secured,
+        summary: 'Classer le signalement (dismiss) ou suspendre le compte visé (suspend)',
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+          { name: 'action', in: 'path', required: true, schema: { type: 'string', enum: ['dismiss', 'suspend'] } },
+        ],
+        responses: { 200: { description: 'Signalement traité' }, 409: errorResponse('Déjà traité, ou compte administrateur') },
+      },
+    },
+    '/admin/users/{id}/reactivate': {
+      patch: {
+        tags: ['Administration'],
+        security: secured,
+        summary: 'Réactiver un compte suspendu',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Compte réactivé' }, 404: errorResponse('Aucun compte suspendu avec cet identifiant') },
       },
     },
     '/admin/dashboard': {

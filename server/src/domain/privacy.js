@@ -43,6 +43,7 @@ export function serializeTrip(row, ctx) {
         luggage: row.pref_luggage,
         pets: row.pref_pets,
       },
+      rating: { average: row.driver_rating_avg ?? null, count: row.driver_rating_count ?? 0 },
     },
     vehicle: { make: row.vehicle_make, model: row.vehicle_model, color: row.vehicle_color },
     viewerBookingStatus: ctx.viewerBookingStatus ?? null,

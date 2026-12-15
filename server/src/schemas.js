@@ -149,3 +149,44 @@ export const periodQuerySchema = z
     message: 'La date de début doit précéder la date de fin.',
     path: ['to'],
   });
+
+/** Évaluation après un trajet effectué (US-09). */
+export const ratingSchema = z.object({
+  score: z.coerce
+    .number({ invalid_type_error: 'La note est invalide.' })
+    .int('La note doit être un nombre entier.')
+    .min(1, 'La note va de 1 à 5.')
+    .max(5, 'La note va de 1 à 5.'),
+  comment: text('Le commentaire', 0, 500).optional(),
+});
+
+/** Signalement d'un comportement (US-10). */
+export const reportSchema = z.object({
+  reason: text('Le motif', 10, 500),
+});
+
+export const reportActionSchema = z.object({
+  id: id("L'identifiant"),
+  action: z.enum(['dismiss', 'suspend'], { errorMap: () => ({ message: 'Action inconnue.' }) }),
+});
+
+export const reportListQuerySchema = z.object({
+  status: blankToUndefined(
+    z.enum(['OPEN', 'RESOLVED', 'DISMISSED'], { errorMap: () => ({ message: 'Statut inconnu.' }) }),
+  ),
+});
+
+/** Trajets récurrents (US-08) : mêmes champs qu'un trajet, mais des jours, une heure et une date de fin. */
+export const recurringTripSchema = createTripSchema.omit({ departAt: true }).extend({
+  daysOfWeek: z
+    .array(z.coerce.number().int().min(1, 'Jour invalide.').max(7, 'Jour invalide.'), {
+      required_error: 'Choisissez au moins un jour de la semaine.',
+      invalid_type_error: 'Les jours sont invalides.',
+    })
+    .min(1, 'Choisissez au moins un jour de la semaine.')
+    .transform((days) => [...new Set(days)].sort()),
+  departTime: z
+    .string({ required_error: "L'heure de départ est obligatoire." })
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Heure invalide (format HH:MM).'),
+  untilDate: isoDate,
+});

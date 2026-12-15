@@ -16,6 +16,13 @@ const ACTION_LABELS = {
   BOOKING_NO_SHOW: 'Passager absent',
   TRIP_CANCELLED: 'Trajet annulé',
   TRIP_COMPLETED: 'Trajet terminé',
+  RECURRING_CREATED: 'Trajets récurrents publiés',
+  RATING_CREATED: 'Évaluation',
+  REPORT_CREATED: 'Signalement',
+  REPORT_DISMISSED: 'Signalement classé',
+  REPORT_RESOLVED: 'Signalement traité',
+  USER_SUSPENDED: 'Compte suspendu',
+  USER_REACTIVATED: 'Compte réactivé',
 };
 
 export default function AuditLog() {

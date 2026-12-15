@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ACTIVE_BOOKING_STATUSES, api, formatDate } from '../api.js';
-import { Alert, BookingBadge, BookingHistory } from '../components.jsx';
+import { Alert, BookingBadge, BookingHistory, RatingBadge } from '../components.jsx';
+import { GivenRating, RatingForm, ReportLink } from '../feedback.jsx';
+
+const REPORTABLE = ['ACCEPTED', 'CONFIRMED', 'COMPLETED', 'CANCELLED', 'NO_SHOW'];
 
 const TWO_HOURS = 2 * 3_600_000;
 
@@ -44,7 +47,9 @@ export default function MyBookings() {
           <h3><Link to={`/trajets/${t.id}`}>{t.origin.name} → {t.destination.name}</Link></h3>
           <BookingBadge status={b.status} />
         </div>
-        <p className="trip-date">{formatDate(t.departAt)} · avec {t.driver.firstName} {t.driver.lastName}</p>
+        <p className="trip-date">
+          {formatDate(t.departAt)} · avec {t.driver.firstName} {t.driver.lastName} <RatingBadge rating={t.driver.rating} />
+        </p>
         {t.meetingPoint && (
           <p>
             <strong>Rencontre :</strong> {t.meetingPoint}
@@ -70,6 +75,9 @@ export default function MyBookings() {
         {b.status === 'ACCEPTED' && late && msLeft > 0 && (
           <p className="hint">La confirmation n'est plus possible à moins de 2 h du départ.</p>
         )}
+        {b.status === 'COMPLETED' &&
+          (b.myRating ? <GivenRating score={b.myRating} /> : <RatingForm bookingId={b.id} who={t.driver.firstName} onDone={load} />)}
+        {REPORTABLE.includes(b.status) && <ReportLink bookingId={b.id} who={t.driver.firstName} />}
         <BookingHistory history={b.history} />
       </article>
     );

@@ -16,6 +16,12 @@ function describe(n) {
     case 'BOOKING_COMPLETED': return { text: 'Trajet marqué comme effectué', to: '/mes-reservations' };
     case 'BOOKING_NO_SHOW': return { text: 'Une absence a été signalée sur votre réservation', to: '/mes-reservations' };
     case 'TRIP_CANCELLED': return { text: 'Un trajet que vous aviez réservé a été annulé par le conducteur', to: '/mes-reservations' };
+    case 'RATING_RECEIVED': return { text: `Vous avez reçu une évaluation (${n.payload?.score ?? '?'}/5)`, to: '/profil' };
+    case 'REPORT_HANDLED':
+      return {
+        text: n.payload?.outcome === 'RESOLVED' ? 'Votre signalement a été traité : le compte a été suspendu' : 'Votre signalement a été examiné et classé',
+        to: '/mes-reservations',
+      };
     case 'DEPARTURE_REMINDER': return { text: 'Rappel : votre trajet part dans moins d\'une heure', to: '/mes-reservations' };
     default: return { text: 'Nouvelle notification', to: '/' };
   }

@@ -10,6 +10,7 @@ import TripDetail from './pages/TripDetail.jsx';
 import AuditLog from './pages/AuditLog.jsx';
 import MyBookings from './pages/MyBookings.jsx';
 import AdminDashboard from './pages/AdminDashboard.jsx';
+import AdminReports from './pages/AdminReports.jsx';
 
 export default function App() {
   return (
@@ -27,6 +28,7 @@ export default function App() {
           <Route path="/publier" element={<RequireAuth role="DRIVER"><PublishTrip /></RequireAuth>} />
           <Route path="/mes-trajets" element={<RequireAuth role="DRIVER"><MyTrips /></RequireAuth>} />
           <Route path="/admin/tableau-de-bord" element={<RequireAuth role="ADMIN"><AdminDashboard /></RequireAuth>} />
+          <Route path="/admin/signalements" element={<RequireAuth role="ADMIN"><AdminReports /></RequireAuth>} />
           <Route path="/admin/audit" element={<RequireAuth role="ADMIN"><AuditLog /></RequireAuth>} />
           <Route path="*" element={<section className="card"><h1>Page introuvable</h1></section>} />
         </Routes>
