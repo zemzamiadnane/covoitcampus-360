@@ -1,10 +1,35 @@
 # CovoitCampus 360
 
+[![CI](https://github.com/zemzamiadnane/covoitcampus-360/actions/workflows/ci.yml/badge.svg)](https://github.com/zemzamiadnane/covoitcampus-360/actions/workflows/ci.yml)
+![Version](https://img.shields.io/badge/version-1.0.0-2f6f4f)
+![Node](https://img.shields.io/badge/node-22-339933)
+![Licence](https://img.shields.io/badge/licence-MIT-blue)
+
+*[English version](README.en.md)*
+
 Plateforme web de covoiturage pour la communauté collégiale : publier un trajet, trouver un départ, réserver une place, avec des coordonnées protégées jusqu'à l'acceptation.
 
 Projet intégrateur 1 (420-6A2-UC) · Réalisation : Adnane Zemzami · Enseignante : Ilham Bouraoui
 
 **Version 1.0.0** — toutes les fonctions MUST et SHOULD du cahier des charges, et la fonction COULD de modération : comptes et rôles, véhicule, trajets ponctuels et **récurrents**, recherche, réservations sans surréservation, annulations, notifications et rappels, **évaluations**, **signalements et suspension de comptes**, tableau de bord avec CO2 évité, export CSV, journal d'audit. Vérifiée par plus de 130 tests automatiques, un test de bout en bout et une mesure de performance (`docs/plan-de-tests.md`).
+
+## Captures d'écran
+
+| Recherche de trajets | Détail d'un trajet (vue passager) |
+| --- | --- |
+| ![Recherche de trajets](docs/captures/01-recherche.png) | ![Détail d'un trajet, coordonnées cachées avant l'acceptation](docs/captures/02-detail-trajet-passager.png) |
+| **Mes réservations et évaluation** | **Publier un trajet récurrent** |
+| ![Mes réservations avec le formulaire d'évaluation](docs/captures/03-mes-reservations.png) | ![Formulaire de publication avec l'option trajet récurrent](docs/captures/04-publier-recurrent.png) |
+| **Détail d'un trajet (vue conducteur)** | **Tableau de bord administrateur** |
+| ![Détail d'un trajet vu par son conducteur](docs/captures/05-detail-trajet-conducteur.png) | ![Tableau de bord avec les indicateurs et le CO2 évité](docs/captures/06-tableau-de-bord.png) |
+
+## Points techniques clés
+
+- **Aucune surréservation** : la place est prise à l'acceptation, dans une transaction qui verrouille la ligne du trajet (`SELECT … FOR UPDATE`). Un test lance 20 acceptations simultanées pour la dernière place : une seule réussit.
+- **Confidentialité par conception** : une seule fonction (`serializeTrip`) décide des champs visibles selon le rôle ; téléphone, plaque et point de rencontre restent cachés jusqu'à l'acceptation.
+- **Machine à états** des réservations (7 statuts), écrite en module pur et testée sans base de données.
+- **Fuseaux horaires** : dates en UTC, filtres et trajets récurrents calculés en heure locale (`America/Toronto`), y compris au changement d'heure.
+- **Qualité** : 137 tests automatisés, un parcours de bout en bout Playwright, une mesure de performance (99e centile de 56 ms sur 1 000 trajets) et une CI GitHub Actions en trois jobs.
 
 ## Pile technique
 
@@ -140,6 +165,14 @@ Le détail des menaces, des mesures et des tests est dans `docs/securite.md`. En
 - Téléphone, plaque et point de rencontre filtrés côté serveur (`server/src/domain/privacy.js`).
 - Aucun secret dans le dépôt : `.env` est ignoré par Git, seuls les `.env.example` sont versionnés.
 
-## Dépendances et licences
+## Dépendances
 
 Toutes les dépendances sont des paquets npm open source (licence MIT ou ISC) listés dans `server/package.json` et `client/package.json`. Aucun service tiers ni jeu de données externe n'est utilisé ; les zones et les comptes sont fictifs.
+
+## Licence
+
+Ce projet est distribué sous licence MIT : voir le fichier [LICENSE](LICENSE).
+
+## Auteur
+
+**Adnane Zemzami** — finissant au DEC en techniques de l'informatique.
